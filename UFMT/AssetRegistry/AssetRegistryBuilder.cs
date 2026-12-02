@@ -168,14 +168,14 @@ namespace UFMT.AssetRegistry
                             "(Bundles=((BundleName=\"Equipped\"," +
                             $"BundleAssets=(/Game/Weapons/FORT_Melee/Blueprints/Impact/B_Melee_Impact_Pickaxe_Athena_{codename}.B_Melee_Impact_Pickaxe_Athena_{codename}_C," +
                             "/Game/Items/Alterations/DamageTypeAlterations/BaseAlteration_ImpactDamage.BaseAlteration_ImpactDamage," +
-                            "/Game/Athena/Items/Weapons/Abilities/GAB_Melee_ImpactCombo_Athena.GAB_Melee_ImpactCombo_Athena_C))," +
+                            $"/Game/Athena/Items/Weapons/Abilities/GAB_Melee_ImpactCombo_Athena_{codename}.GAB_Melee_ImpactCombo_Athena_{codename}_C))," +
                             "(BundleName=\"ClientAthenaPreload\"," +
                             $"BundleAssets=(/Game/Weapons/FORT_Melee/Blueprints/Impact/B_Melee_Impact_Pickaxe_Athena_{codename}.B_Melee_Impact_Pickaxe_Athena_{codename}_C," +
-                            "/Game/Athena/Items/Weapons/Abilities/GAB_Melee_ImpactCombo_Athena.GAB_Melee_ImpactCombo_Athena_C))," +
+                            $"/Game/Athena/Items/Weapons/Abilities/GAB_Melee_ImpactCombo_Athena_{codename}.GAB_Melee_ImpactCombo_Athena_{codename}_C))," +
                             "(BundleName=\"ServerAthenaPreload\"," +
                             $"BundleAssets=(/Game/Weapons/FORT_Melee/Blueprints/Impact/B_Melee_Impact_Pickaxe_Athena_{codename}.B_Melee_Impact_Pickaxe_Athena_{codename}_C))," +
                             "(BundleName=\"ItemsInInventoryInZone\"," +
-                            "BundleAssets=(/Game/Athena/Items/Weapons/Abilities/GAB_Melee_ImpactCombo_Athena.GAB_Melee_ImpactCombo_Athena_C))," +
+                            $"BundleAssets=(/Game/Athena/Items/Weapons/Abilities/GAB_Melee_ImpactCombo_Athena_{codename}.GAB_Melee_ImpactCombo_Athena_{codename}_C))," +
                             "(BundleName=\"DroppedItem\"," +
                             "BundleAssets=(/Game/Weapons/FORT_Melee/Meshes/SK_Pick.SK_Pick," +
                             "/Game/Sounds/Fort_GamePlay_Sounds/Loot/Collect_Loot.Collect_Loot))," +

@@ -298,8 +298,10 @@ namespace UFMT.UI
 
         private async void ExportButton_Click(object sender, RoutedEventArgs e)
         {
+
             try
             {
+                Log.Test($"Current pickaxe animation is {CurrentPickaxe.AnimType}");
                 PickaxeData exportPickaxe = CurrentPickaxe.Clone();
                 UeVersion currentUeVersion = CurrentUeVersion;
                 FnVersion currentFnVersion = CurrentFnVersion;
@@ -358,7 +360,8 @@ namespace UFMT.UI
 
                 AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, currentUeVersion.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath, uePickaxesPackagePath, 
                 exportPickaxe.Path);
-                PickaxeAssetCreator.CopyFilesFromUe(OutputFnGameExportPickaxeFolder, new DirectoryInfo(cookedExportPickaxePath));
+                PickaxeAssetCreator.CopyFilesFromUe(OutputFnGameExportPickaxeFolder, new DirectoryInfo(cookedExportPickaxePath), exportPickaxe.AnimType, 
+                outputFnGamePath, currentFnVersion.Name);
 
                 PickaxeAssetCreator.CreateMaterials(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.Materials, currentFnVersion,
                 currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
@@ -369,7 +372,9 @@ namespace UFMT.UI
                 PickaxeAssetCreator.CreateReadyAndSwingSoundCues(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.ReadySoundWaves,
                 exportPickaxe.SwingSoundWaves, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
 
-                PickaxeAssetCreator.CreateBMeleeImpact(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
+                PickaxeAssetCreator.CreateBMeleeImpact(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
+
+                PickaxeAssetCreator.CreateGabImpactCombo(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
 
                 PickaxeAssetCreator.CreateWid(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath,
                 CurrentPickaxe.SmallIcon, CurrentPickaxe.LargeIcon, CurrentPickaxe.Rarity, CurrentPickaxe.Series);
@@ -379,7 +384,6 @@ namespace UFMT.UI
 
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportPickaxe.Codename}.pak"));
                 Log.Success("\nYour custom pickaxe is ready! Check the output folder");
-
             }
             catch (Exception ex)
             {
