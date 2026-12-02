@@ -42,7 +42,6 @@ namespace UFMT.FnAssets
 
             Log.Success($"Copied files from {cookedPickaxeDirectory} to {contentFolderPath}");
         }
-
         internal static void CreateMaterials(string contentFolderPath, string codename, ObservableCollection<PickaxeMaterial> materials, 
         FnVersion fnVersion, EngineVersion uassetApiEngineVersion, string uePickaxesPackagePath)
         {
@@ -145,8 +144,6 @@ namespace UFMT.FnAssets
                 exportIndex++;
             }
 
-            while (scExportData.Count > exportIndex) scExportData.RemoveAt(exportIndex);
-
             var randomNodeExport = (NormalExport)scExportData[1];
             var weightsArray = (ArrayPropertyData)randomNodeExport["Weights"];
             var childNodesArray = (ArrayPropertyData)randomNodeExport["ChildNodes"];
@@ -154,7 +151,6 @@ namespace UFMT.FnAssets
             int waveCount = impactSoundWaves.Length;
             var newWeights = new PropertyData[waveCount];
             var newChildNodes = new PropertyData[waveCount];
-            var newDeps = new List<FPackageIndex>(waveCount);
 
             for (int i = 0; i < waveCount; i++)
             {
@@ -171,14 +167,15 @@ namespace UFMT.FnAssets
                 {
                     Value = pkgIdx
                 };
-                newDeps.Add(pkgIdx);
+
+                if (!randomNodeExport.CreateBeforeSerializationDependencies.Any(d => d.Index == pkgIdx.Index))
+                    randomNodeExport.CreateBeforeSerializationDependencies.Add(pkgIdx);
+                if (!randomNodeExport.SerializationBeforeCreateDependencies.Any(d => d.Index == pkgIdx.Index))
+                    randomNodeExport.SerializationBeforeCreateDependencies.Add(pkgIdx);
             }
 
             weightsArray.Value = newWeights;
             childNodesArray.Value = newChildNodes;
-
-            randomNodeExport.CreateBeforeSerializationDependencies = new List<FPackageIndex>(newDeps);
-            randomNodeExport.SerializationBeforeCreateDependencies = new List<FPackageIndex>(newDeps);
 
             scAsset.Write(scUassetPath);
             Log.Success($"Successfully edited {scName}.uasset and {scName}.uexp");
@@ -250,38 +247,8 @@ namespace UFMT.FnAssets
                     swingExportIndices.Add(targetIdx);
                 }
 
-                var usedSwingSet = new HashSet<int>(swingExportIndices);
-                var exportsToRemove = new HashSet<int>(existingSwingIndices.Where(idx => !usedSwingSet.Contains(idx)));
-                exportsToRemove.UnionWith(new[] { 21, 22, 23 });
-
-                var indexMap = new Dictionary<int, int>();
-                int newIdx = 0;
-                for (int oldIdx = 0; oldIdx < scExportData.Count; oldIdx++)
-                {
-                    if (!exportsToRemove.Contains(oldIdx))
-                        indexMap[oldIdx] = newIdx++;
-                }
-
-                for (int oldIdx = scExportData.Count - 1; oldIdx >= 0; oldIdx--)
-                {
-                    if (exportsToRemove.Contains(oldIdx))
-                        scExportData.RemoveAt(oldIdx);
-                }
-
-                foreach (var exp in scExportData)
-                {
-                    RemapDependencyList(exp.CreateBeforeSerializationDependencies, indexMap);
-                    RemapDependencyList(exp.SerializationBeforeCreateDependencies, indexMap);
-                    RemapDependencyList(exp.CreateBeforeCreateDependencies, indexMap);
-                    RemapDependencyList(exp.SerializationBeforeSerializationDependencies, indexMap);
-                }
-
-                RemapRandomNodeIndices((NormalExport)scExportData[8], indexMap);
-                RemapRandomNodeIndices((NormalExport)scExportData[9], indexMap);
-
-                var remappedSwingIndices = swingExportIndices.Select(oldIdx => indexMap[oldIdx]).ToList();
-                UpdateRandomNode(scAsset, (NormalExport)scExportData[10], remappedSwingIndices);
-                UpdateRandomNode(scAsset, (NormalExport)scExportData[11], remappedSwingIndices);
+                UpdateRandomNode(scAsset, (NormalExport)scExportData[10], swingExportIndices);
+                UpdateRandomNode(scAsset, (NormalExport)scExportData[11], swingExportIndices);
 
                 scAsset.Write(scUassetPath);
                 Log.Success($"Successfully edited {scName}.uasset and {scName}.uexp");
@@ -312,7 +279,6 @@ namespace UFMT.FnAssets
 
                 var newWeights = new PropertyData[exportIndices.Count];
                 var newChildNodes = new PropertyData[exportIndices.Count];
-                var newDeps = new List<FPackageIndex>(exportIndices.Count);
 
                 for (int i = 0; i < exportIndices.Count; i++)
                 {
@@ -329,41 +295,15 @@ namespace UFMT.FnAssets
                     {
                         Value = pkgIdx
                     };
-                    newDeps.Add(pkgIdx);
+
+                    if (!randomNodeExport.CreateBeforeSerializationDependencies.Any(d => d.Index == pkgIdx.Index))
+                        randomNodeExport.CreateBeforeSerializationDependencies.Add(pkgIdx);
+                    if (!randomNodeExport.SerializationBeforeCreateDependencies.Any(d => d.Index == pkgIdx.Index))
+                        randomNodeExport.SerializationBeforeCreateDependencies.Add(pkgIdx);
                 }
 
                 weightsArray.Value = newWeights;
                 childNodesArray.Value = newChildNodes;
-
-                randomNodeExport.CreateBeforeSerializationDependencies = new List<FPackageIndex>(newDeps);
-                randomNodeExport.SerializationBeforeCreateDependencies = new List<FPackageIndex>(newDeps);
-            }
-
-            void RemapRandomNodeIndices(NormalExport randomNodeExport, Dictionary<int, int> indexMap)
-            {
-                var childNodesArray = (ArrayPropertyData)randomNodeExport["ChildNodes"];
-                foreach (ObjectPropertyData child in childNodesArray.Value)
-                {
-                    int oldZeroBased = child.Value.Index - 1;
-                    if (indexMap.TryGetValue(oldZeroBased, out int newZeroBased))
-                        child.Value = FPackageIndex.FromExport(newZeroBased);
-                }
-            }
-
-            void RemapDependencyList(List<FPackageIndex> deps, Dictionary<int, int> indexMap)
-            {
-                if (deps == null) return;
-                for (int i = deps.Count - 1; i >= 0; i--)
-                {
-                    if (deps[i].Index > 0)
-                    {
-                        int oldZeroBased = deps[i].Index - 1;
-                        if (indexMap.TryGetValue(oldZeroBased, out int newZeroBased))
-                            deps[i] = FPackageIndex.FromExport(newZeroBased);
-                        else
-                            deps.RemoveAt(i);
-                    }
-                }
             }
         }
 
