@@ -38,6 +38,10 @@ namespace UFMT.UI
         private bool IsUpdatingFromCode = false;
         private bool IsLoadingDropdowns = false;
         private bool _allSwizzleCheckBoxValue;
+
+        public static FnVersion CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
+        public static UeVersion CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
+        public static string PreviouslySelectedSeries = "None";
         public bool AllSwizzleCheckBoxValue
         {
             get => _allSwizzleCheckBoxValue;
@@ -122,10 +126,6 @@ namespace UFMT.UI
             {
             };
         }
-
-        public static FnVersion CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
-        public static UeVersion CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
-        public static string PreviouslySelectedSeries = "None";
 
         private void PickaxesPathTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
@@ -828,6 +828,19 @@ namespace UFMT.UI
                 }
             }
 
+        }
+        private string _animType = "Twohanded (Default)";
+        public string AnimType
+        {
+            get => _animType;
+            set
+            {
+                if (value != _animType)
+                {
+                    _animType = value;
+                    OnPropertyChanged();
+                }
+            }
         }
         [JsonIgnore]
         public string OutputContentPath { get; set; } = string.Empty;
