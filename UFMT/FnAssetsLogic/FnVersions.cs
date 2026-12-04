@@ -43,8 +43,15 @@ namespace UFMT.FnAssets
         public static FnVersion v8_51 = new()
         {
             ManuallySwizzleMaterials = true,
-            Name = "8.51-9.10"
+            Name = "8.51"
         };
+
+        public static FnVersion v9_10 = new()
+        {
+            ManuallySwizzleMaterials = true,
+            Name = "9.10"
+        };
+
         public static FnVersion v9_41 = new()
         {
             ManuallySwizzleMaterials = false,
@@ -58,7 +65,7 @@ namespace UFMT.FnAssets
             Name = "12.41"
         };
 
-        public static Dictionary<string, FnVersion> FnVersions = new() { {"14.30", v14_30 }, { "13.40", v13_40 }, { "8.51-9.10", v8_51 }, { "9.41", v9_41 }, 
-        { "12.41", v12_41 } };
+        public static Dictionary<string, FnVersion> FnVersions = new() { {"14.30", v14_30 }, { "13.40", v13_40 }, { "8.51", v8_51 }, { "9.10", v9_10 },
+        { "9.41", v9_41 }, { "12.41", v12_41 } };
     }
 }

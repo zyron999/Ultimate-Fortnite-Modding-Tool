@@ -270,7 +270,7 @@ namespace UFMT.FnAssets
             rarityProperty.Value.Value.Value = $"EFortRarity::{rarity}";
             if (rarity == "Uncommon") export0.Data.RemoveAt(3); //Removes the rarity property since no rarity is equal to uncommon in fn
             else if (rarity == "Unattainable (Impossible T7)") rarityProperty.Value.Value.Value = $"EFortRarity::Unattainable";
-            if ((fnVersion.Name == "8.51-9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
+            if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
             {
                 string rarityCodename = "";
                 if (rarity == "Common") rarityCodename = "Handmade";

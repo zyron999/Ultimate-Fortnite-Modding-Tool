@@ -64,7 +64,10 @@ namespace UFMT.Blender
                 var plainTextBytes = Encoding.UTF8.GetBytes(jsonString);
                 string base64Json = Convert.ToBase64String(plainTextBytes);
 
-                if (fnVersion == "8.51-9.10" || fnVersion == "9.41") RenderScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_RenderPreviewCh1.py");
+                if (fnVersion == "8.51" || fnVersion == "9.10" || fnVersion == "9.41") 
+                {
+                    RenderScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_RenderPreviewCh1.py");
+                }
                 else RenderScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_RenderPreviewCh2.py");
                 string arguments = $"-b --python \"{RenderScript}\" -- {base64Json}";
 

@@ -375,7 +375,7 @@ namespace UFMT.FnAssets
 
             if (skinRarity == "Uncommon") cidExport0.Data.RemoveAt(1); //Removes the rarity property since no rarity is equal to uncommon in fn
             else if (skinRarity == "Unattainable (Impossible T7)") rarity.Value.Value.Value = $"EFortRarity::Unattainable";
-            if ((fnVersion.Name == "8.51-9.10" || fnVersion.Name == "9.41") && skinRarity != "Uncommon")
+            if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && skinRarity != "Uncommon")
             {
                 string rarityCodename = "";
                 if (skinRarity == "Common") rarityCodename = "Handmade";

@@ -77,28 +77,32 @@ public class SettingsData : INotifyPropertyChanged
 
     public SettingsData()
     {
+        _ueVersion = AppSettings.GetValue("UeVersion", "UE_4.22");
+        if (!UeFnVersions.Keys.Contains(_ueVersion)) UeVersion = "UE_4.22";
         AvailableFnVersions = UeFnVersions.GetValueOrDefault(UeVersion);
         _blenderPath = AppSettings.GetValue($"BlenderPath", "");
-        _fnVersion = AppSettings.GetValue($"{UeVersion}_FnVersion", "8.51-9.10");
+        _fnVersion = AppSettings.GetValue($"{UeVersion}_FnVersion", AvailableFnVersions[0]);
+        if (!AvailableFnVersions.Contains(_fnVersion)) FnVersion = AvailableFnVersions[0];
         _ueExecutablePath = AppSettings.GetValue($"{UeVersion}_ExecutablePath", "");
         _ueProjectPath = AppSettings.GetValue($"{UeVersion}_ProjectPath", "");
         _ueSkinsPackagePath = AppSettings.GetValue($"UeSkinsPackagePath", "/Game/CustomSkins");
         _ueEmotesPackagePath = AppSettings.GetValue($"UeEmotesPackagePath", "/Game/CustomEmotes");
         _uePickaxesPackagePath = AppSettings.GetValue($"UePickaxesPackagePath", "/Game/CustomPickaxes");
+        Log.Test($"UeVersion is {UeVersion}, _ueVersion is {_ueVersion}, FnVersion is {FnVersion}, _fnVersion is {_fnVersion}");
     }
 
     private Dictionary<string, string[]> UeFnVersions = new()
     {
-        {"UE_4.22", new string[] {"8.51-9.10" } },       
+        {"UE_4.22", new string[] {"8.51"} },       
         {"UE_4.25", new string[] {"14.30", "13.40"} },
         {"UE_4.26", new string[] {"14.30", "13.40" } },
         {"UE_4.26_FnGameProj14.30", new string[] {"14.30", "13.40" } },
-        {"UE_4.23_FnGameProj8.51", new string[] {"8.51-9.10"} },
-		{"UE_4.23_FnGameProj9.10", new string[] {"8.51-9.10"} },
+        {"UE_4.23_FnGameProj8.51", new string[] {"8.51"} },
+		{"UE_4.23_FnGameProj9.10", new string[] {"9.10"} },
         {"UE_4.23_FnGameProj9.41", new string[] {"9.41"} },
         {"UE_4.25_FnGameProj12.41", new string[] {"12.41"} },
     };
-    private string _ueVersion = AppSettings.GetValue("UeVersion", "UE_4.22");
+    private string _ueVersion;
     public string UeVersion
     {
         get => _ueVersion;
@@ -111,6 +115,7 @@ public class SettingsData : INotifyPropertyChanged
                 OnPropertyChanged(nameof(AvailableFnVersions));
 
                 _fnVersion = AppSettings.GetValue($"{value}_FnVersion", UeFnVersions.GetValueOrDefault(value)[0]);
+                if (!AvailableFnVersions.Contains(_fnVersion)) FnVersion = AvailableFnVersions[0];
                 AppSettings.SetValue($"{value}_FnVersion", _fnVersion);
                 _ueExecutablePath = AppSettings.GetValue($"{value}_ExecutablePath", "");
                 _ueProjectPath = AppSettings.GetValue($"{value}_ProjectPath", "");

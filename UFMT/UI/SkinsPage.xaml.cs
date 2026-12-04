@@ -134,7 +134,7 @@ namespace UFMT.UI
         {
             CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
             CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
-            if (App.Settings.FnVersion == "8.51-9.10" || App.Settings.FnVersion == "9.41")
+            if (App.Settings.FnVersion == "8.51" || App.Settings.FnVersion == "9.10" || App.Settings.FnVersion == "9.41")
             {
                 Ch1PreviewViewBox.Visibility = Visibility.Visible;
                 Ch2PreviewViewBox.Visibility = Visibility.Collapsed;
@@ -638,7 +638,7 @@ namespace UFMT.UI
                 }
 
 
-                if (App.Settings.FnVersion == "8.51-9.10" || App.Settings.FnVersion == "9.41")
+                if (App.Settings.FnVersion == "8.51" || App.Settings.FnVersion == "9.10" || App.Settings.FnVersion == "9.41")
                 {
                     if (c.Tag.ToString() == "series")
                     {
@@ -791,7 +791,7 @@ namespace UFMT.UI
                     DynamicExpanderList.LayoutUpdated -= OnLayoutUpdated;
                     IsLoadingDropdowns = false;
                     string imgPath;
-                    if (App.Settings.FnVersion == "8.51-9.10" || App.Settings.FnVersion == "9.41")
+                    if (App.Settings.FnVersion == "8.51" || App.Settings.FnVersion == "9.10" || App.Settings.FnVersion == "9.41")
                     {
                         if (CurrentSkin.Series == "None")
                         {

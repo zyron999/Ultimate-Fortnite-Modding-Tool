@@ -466,7 +466,7 @@ namespace UFMT.FnAssets
 
                 if (rarity == "Uncommon") export1.Data.RemoveAt(23); //Removes the rarity property since no rarity is equal to uncommon in fn
                 else if (rarity == "Unattainable (Impossible T7)") rarityExport.Value.Value.Value = $"EFortRarity::Unattainable";
-                if ((fnVersion.Name == "8.51-9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
+                if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
                 {
                     string rarityCodename = "";
                     if (rarity == "Common") rarityCodename = "Handmade";
@@ -530,7 +530,7 @@ namespace UFMT.FnAssets
 
                 if (rarity == "Uncommon") pidExport0.Data.RemoveAt(3); //Removes the rarityExport property since no rarityExport is equal to uncommon in fn
                 else if (rarity == "Unattainable (Impossible T7)") rarityExport.Value.Value.Value = $"EFortRarity::Unattainable";
-                if ((fnVersion.Name == "8.51-9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
+                if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
                 {
                     string rarityExportCodename = "";
                     if (rarity == "Common") rarityExportCodename = "Handmade";
