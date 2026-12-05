@@ -18,6 +18,8 @@ namespace UFMT.FnAssets
         public int HidPathIndex = 4;
         public int IntroSoundWaveAssetPtrIndex = 4;
         public int LoopingSoundWaveAssetPtrIndex = 3;
+        public int GabImpactComboMontageInfoIndexName = 0;
+        public int GabImpactComboMontageInfoIndexPath = 20;
         public string Name;
     };
 
@@ -57,7 +59,8 @@ namespace UFMT.FnAssets
             ManuallySwizzleMaterials = false,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
-        Name = "9.41"
+            Name = "9.41",
+            GabImpactComboMontageInfoIndexPath = 26
         };
         public static FnVersion v12_41 = new()
         {

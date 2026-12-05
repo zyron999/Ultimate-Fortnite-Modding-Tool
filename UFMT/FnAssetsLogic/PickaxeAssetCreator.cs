@@ -400,10 +400,10 @@ namespace UFMT.FnAssets
 
             var importData = asset.Imports;
 
-            if (animationType == "Twohanded (Default)") 
+            if (animationType == "Onehanded") 
             {
-                importData[0].ObjectName.Value.Value = "PlayerMeleeCombo";
-                importData[20].ObjectName.Value.Value = "/Game/Animation/Game/MainPlayer/Montages/Melee/PlayerMeleeCombo";
+                importData[fnVersion.GabImpactComboMontageInfoIndexName].ObjectName.Value.Value = "Scythe1H_Combo_M";
+                importData[fnVersion.GabImpactComboMontageInfoIndexPath].ObjectName.Value.Value = "/Game/Zyron/UFMT/PickaxeAnims/OneHanded/Swing/Scythe1H_Combo_M";
             }
 
             asset.Write(gabUassetPath);
@@ -518,8 +518,8 @@ namespace UFMT.FnAssets
                 else
                 {
                     string seriesCodename = SeriesCodenames.GetValueOrDefault(series) ?? series;
-                    pidImport[3].ObjectName.Value.Value = seriesCodename;
-                    pidImport[5].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
+                    pidImport[2].ObjectName.Value.Value = seriesCodename;
+                    pidImport[4].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
                     Console.WriteLine($"Changed the Series in {pid} to {series}");
                 }
 

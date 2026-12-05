@@ -123,13 +123,13 @@ namespace UFMT.AssetRegistry
                     string json = System.Text.Encoding.UTF8.GetString(TemplateLoader.GetEmbeddedFile(ueVersionNumber, "RawUeAssets", "Pid.json"));
                     var root = JObject.Parse(json);
                     root["ObjectPath"] = root["ObjectPath"]!.Value<string>()!.Replace(
-                        $"/Game/Athena/Items/Cosmetics/Pickaxes/Pickaxe_ID_094_Template.Pickaxe_ID_094_Template",
+                        $"/Game/Athena/Items/Cosmetics/Pickaxes/Pickaxe_Template.Pickaxe_Template",
                         $"/Game/Athena/Items/Cosmetics/Pickaxes/{currentFoundPid}.{currentFoundPid}");
                     root["PackageName"] = root["PackageName"]!.Value<string>()!.Replace(
-                        $"/Game/Athena/Items/Cosmetics/Pickaxes/Pickaxe_ID_094_Template",
+                        $"/Game/Athena/Items/Cosmetics/Pickaxes/Pickaxe_Template",
                         $"/Game/Athena/Items/Cosmetics/Pickaxes/{currentFoundPid}");
                     root["AssetName"] = root["AssetName"]!.Value<string>()!.Replace(
-                        "Pickaxe_ID_094_Template", currentFoundPid);
+                        "Pickaxe_Template", currentFoundPid);
                     var tagAndValue = root["TagAndValue"]!.ToArray();
                     foreach (var tag in tagAndValue)
                     {
@@ -164,7 +164,7 @@ namespace UFMT.AssetRegistry
                         }
                         else if (tag["Item1"].Value<string>() == "AssetBundleData")
                         {
-                            tag["Item2"] = 
+                            tag["Item2"] =
                             "(Bundles=((BundleName=\"Equipped\"," +
                             $"BundleAssets=(/Game/Weapons/FORT_Melee/Blueprints/Impact/B_Melee_Impact_Pickaxe_Athena_{codename}.B_Melee_Impact_Pickaxe_Athena_{codename}_C," +
                             "/Game/Items/Alterations/DamageTypeAlterations/BaseAlteration_ImpactDamage.BaseAlteration_ImpactDamage," +
