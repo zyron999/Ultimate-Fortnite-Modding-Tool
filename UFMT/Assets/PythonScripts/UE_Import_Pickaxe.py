@@ -92,7 +92,7 @@ def import_fbx(fbx_path, asset_name, use_custom_skeleton=False):
         for path in task.imported_object_paths:
             unreal.log("SUCCESS => {}".format(path))
     else:
-        unreal.log_error("FAILED — no assets imported.")
+        unreal.log_error("FAILED - no assets imported.")
 
 
 def create_material_instance(mi_name):
@@ -110,7 +110,7 @@ def create_material_instance(mi_name):
         unreal.EditorAssetLibrary.save_loaded_asset(material_instance)
         unreal.log("SUCCESS => {}/{}".format(mi_destination_path, mi_name))
     else:
-        unreal.log_error("FAILED — could not create material instance: {}".format(mi_name))
+        unreal.log_error("FAILED - could not create material instance: {}".format(mi_name))
 
     return material_instance
 
@@ -120,7 +120,7 @@ def apply_materials_to_mesh(asset_name):
     mesh = unreal.load_asset(mesh_path)
 
     if not mesh:
-        unreal.log_error("FAILED — could not load mesh: {}".format(mesh_path))
+        unreal.log_error("FAILED - could not load mesh: {}".format(mesh_path))
         return
 
     materials = mesh.materials
@@ -147,7 +147,7 @@ def create_anim_blueprint(anim_bp_name, skeleton_asset_name):
     skeleton = unreal.load_asset(skeleton_path)
 
     if not skeleton:
-        unreal.log_error("FAILED — could not load skeleton: {}".format(skeleton_path))
+        unreal.log_error("FAILED - could not load skeleton: {}".format(skeleton_path))
         return None
 
     anim_bp = unreal.PhysicsImporter.create_anim_blueprint(
@@ -157,7 +157,7 @@ def create_anim_blueprint(anim_bp_name, skeleton_asset_name):
     )
 
     if not anim_bp:
-        unreal.log_error("FAILED — could not create anim blueprint: {}".format(anim_bp_name))
+        unreal.log_error("FAILED - could not create anim blueprint: {}".format(anim_bp_name))
         return None
 
     unreal.log("SUCCESS => {}/{}".format(fbx_destination_path, anim_bp_name))
@@ -209,7 +209,7 @@ def create_fake_pid():
         unreal.EditorAssetLibrary.save_loaded_asset(da)
         unreal.log("SUCCESS => {}".format(new_path))
     else:
-        unreal.log_error("FAILED — could not create fake pid: {}".format(pid))
+        unreal.log_error("FAILED - could not create fake pid: {}".format(pid))
 
 
 def run_physics_importer(mesh_asset_name, json_path):
@@ -235,11 +235,11 @@ def run_physics_importer(mesh_asset_name, json_path):
             unreal.log("SUCCESS => Created Physics Asset: {}/{}".format(physics_dest_path, physics_asset_name))
             unreal.log("SUCCESS => Linked to Skeletal Mesh: {}".format(skeletal_mesh_path))
         else:
-            unreal.log_error("FAILED — Importer returned null. Check if JSON data matches internal structural exports.")
+            unreal.log_error("FAILED - Importer returned null. Check if JSON data matches internal structural exports.")
 
 
     except Exception as e:
-        unreal.log_error("FAILED — Execution error trying to call PhysicsImporter: {}".format(str(e)))
+        unreal.log_error("FAILED - Execution error trying to call PhysicsImporter: {}".format(str(e)))
 
     return physics_asset
 

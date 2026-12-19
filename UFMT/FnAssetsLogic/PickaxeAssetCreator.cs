@@ -30,6 +30,35 @@ namespace UFMT.FnAssets
         "Scythe1H_Swing1_CMM", "Scythe1H_Swing2_CMM", "Scythe1H_Swing3_CMM", "Scythe1H_Swing4_CMM", "Sword_Bounce1"];
         public static string[] OnehandedEquipNames = ["Tapas1H_equip", "Tapas1H_equip_M"];
 
+        internal static List<string> GetMissingTemplates(FnVersion fnVersion, string animationType)
+        {
+            var missing = new List<string>();
+            var templates = new List<string> { "Pid", "Wid", "BMeleeImpact", "GabImpactCombo", "PickaxeSoundCueImpact", "PickaxeSoundCueReadyOrSwing", "MiNoSwizzle" };
+            if (!fnVersion.ManuallySwizzleMaterials) templates.Add("MiSwizzle");
+            foreach (string template in templates)
+            {
+                foreach (string extension in new[] { ".uasset", ".uexp" })
+                {
+                    if (!TemplateLoader.Exists(fnVersion.Name, "CookedUeAssets", template + extension)) missing.Add(template + extension);
+                }
+            }
+            if (animationType == "Onehanded")
+            {
+                foreach (string extension in new[] { ".uasset", ".uexp" })
+                {
+                    foreach (string swingName in OnehandedSwingNames)
+                    {
+                        if (!TemplateLoader.Exists(fnVersion.Name, "CookedUeAssets.PickaxeAnimations.Onehanded.Swing", swingName + extension)) missing.Add(swingName + extension);
+                    }
+                    foreach (string equipName in OnehandedEquipNames)
+                    {
+                        if (!TemplateLoader.Exists(fnVersion.Name, "CookedUeAssets.PickaxeAnimations.Onehanded.Equip", equipName + extension)) missing.Add(equipName + extension);
+                    }
+                }
+            }
+            return missing;
+        }
+
         internal static void CopyFilesFromUe(string contentFolderPath, DirectoryInfo cookedPickaxeDirectory, string animationType, string outputFnGamePath, 
         string fnVersionName)
         {
@@ -464,7 +493,7 @@ namespace UFMT.FnAssets
                 var rarityExport = (EnumPropertyData)export1["Rarity"];
                 rarityExport.Value.Value.Value = $"EFortRarity::{rarity}";
 
-                if (rarity == "Uncommon") export1.Data.RemoveAt(23); //Removes the rarity property since no rarity is equal to uncommon in fn
+                if (rarity == "Uncommon") export1.Data.RemoveAt(23);
                 else if (rarity == "Unattainable (Impossible T7)") rarityExport.Value.Value.Value = $"EFortRarity::Unattainable";
                 if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
                 {
@@ -523,12 +552,12 @@ namespace UFMT.FnAssets
                     Console.WriteLine($"Changed the Series in {pid} to {series}");
                 }
 
-                pidExport0.Data.RemoveAt(7); //Removes gameplay tags
+                pidExport0.Data.RemoveAt(7);
 
                 var rarityExport = (EnumPropertyData)pidExport0["Rarity"];
                 rarityExport.Value.Value.Value = $"EFortRarity::{rarity}";
 
-                if (rarity == "Uncommon") pidExport0.Data.RemoveAt(3); //Removes the rarityExport property since no rarityExport is equal to uncommon in fn
+                if (rarity == "Uncommon") pidExport0.Data.RemoveAt(3);
                 else if (rarity == "Unattainable (Impossible T7)") rarityExport.Value.Value.Value = $"EFortRarity::Unattainable";
                 if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
                 {
@@ -548,7 +577,7 @@ namespace UFMT.FnAssets
                 Console.WriteLine($"Changed the DisplayName in {pid} to {name}");
                 ((TextPropertyData)pidExport0["Description"]).CultureInvariantString.Value = description;
                 Console.WriteLine($"Changed the Description in {pid} to {description}");
-                string displayNameKey = Guid.NewGuid().ToString("N").ToUpper(); //Generates a new key for the display name since multiple display names can't use the same key
+                string displayNameKey = Guid.NewGuid().ToString("N").ToUpper();
                 string descriptionKey = Guid.NewGuid().ToString("N").ToUpper();
                 ((TextPropertyData)pidExport0["DisplayName"]).Value.Value = displayNameKey;
                 ((TextPropertyData)pidExport0["Description"]).Value.Value = descriptionKey;

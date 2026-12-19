@@ -59,14 +59,14 @@ def create_fake_eid():
         unreal.EditorAssetLibrary.save_loaded_asset(da)
         unreal.log("SUCCESS => {}".format(new_path))
     else:
-        unreal.log_error("FAILED — could not create fake cid: {}".format(cid))
+        unreal.log_error("FAILED - could not create fake cid: {}".format(cid))
 
 
 def import_animation(fbx_path, animation_name):
     skeleton_asset_path = "/Game/Characters/Player/Male/Male_Avg_Base/Fortnite_M_Avg_Player_Skeleton"
     skeleton = unreal.load_asset(skeleton_asset_path)
     if not skeleton:
-        unreal.log_error("FAILED — could not load skeleton: {}".format(skeleton_asset_path))
+        unreal.log_error("FAILED - could not load skeleton: {}".format(skeleton_asset_path))
         return
 
     anim_data = unreal.FbxAnimSequenceImportData()
@@ -89,14 +89,14 @@ def import_animation(fbx_path, animation_name):
 
     ui.automated_import_should_detect_type = False
 
-    ui.import_mesh = False  # no mesh
-    ui.import_animations = True  # animation track only
-    ui.import_as_skeletal = False  # not a skeletal mesh import path
+    ui.import_mesh = False
+    ui.import_animations = True
+    ui.import_as_skeletal = False
     ui.import_materials = False
     ui.import_textures = False
     ui.create_physics_asset = False
-    ui.skeleton = skeleton  # required, UE won't import without it
-    ui.anim_sequence_import_data = anim_data  # animation transform/scale settings
+    ui.skeleton = skeleton
+    ui.anim_sequence_import_data = anim_data
 
     task = unreal.AssetImportTask()
     task.filename = fbx_path
@@ -115,14 +115,14 @@ def import_animation(fbx_path, animation_name):
 
             anim_sequence = unreal.load_asset(path)
             if anim_sequence and isinstance(anim_sequence, unreal.AnimSequence):
-                anim_sequence.set_editor_property("retarget_source", "MPR_SK_M_MALE_Base_Skeleton") # Always apply male retarget source for emote anims
+                anim_sequence.set_editor_property("retarget_source", "MPR_SK_M_MALE_Base_Skeleton")
 
                 unreal.EditorAssetLibrary.save_loaded_asset(anim_sequence)
                 unreal.log("RETARGET SOURCE SET => MPR_SK_M_MALE_Base_Skeleton on {}".format(path))
             else:
                 unreal.log_error("FAILED to cast or load asset as AnimSequence: {}".format(path))
     else:
-        unreal.log_error("FAILED — no animation imported from {}".format(fbx_path))
+        unreal.log_error("FAILED - no animation imported from {}".format(fbx_path))
 
 def run_animation_importer(anim_sequence_path, json_path):
     with open(json_path, 'r') as f:
@@ -138,10 +138,10 @@ def run_animation_importer(anim_sequence_path, json_path):
         if success:
             unreal.log("SUCCESS => Imported animation data onto: {}".format(anim_sequence_path))
         else:
-            unreal.log_error("FAILED — Importer returned false for: {}".format(anim_sequence_path))
+            unreal.log_error("FAILED - Importer returned false for: {}".format(anim_sequence_path))
 
     except Exception as e:
-        unreal.log_error("FAILED — Execution error trying to call AnimationImporter: {}".format(str(e)))
+        unreal.log_error("FAILED - Execution error trying to call AnimationImporter: {}".format(str(e)))
 
     return success
 

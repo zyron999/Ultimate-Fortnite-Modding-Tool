@@ -65,7 +65,6 @@ namespace UFMT.FnAssetsLogic
                 return false;
             }
 
-            // Emotes made with older versions of UFMT don't contain loop and intro folders inside of sound so instead of throwing an error just create them
             string loopSoundFolderPath = Path.Combine(soundPath, "Loop");
             if (!Directory.Exists(loopSoundFolderPath))
             {
@@ -171,7 +170,7 @@ namespace UFMT.FnAssetsLogic
 
             if (!validRarities.Contains(rarity))
             {
-                Log.Error($"{rarity} is not a valid rarity!"); // If the user loads a JSON with unrecognized rarity? idk this check is just in case
+                Log.Error($"{rarity} is not a valid rarity!");
                 return false;
             }
 

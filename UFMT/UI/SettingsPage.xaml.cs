@@ -45,7 +45,7 @@ public sealed partial class SettingsPage : Page
 
         if (path.Contains("\"")) path = path.Replace("\"", "");
         if (path.Contains("\\")) path = path.Replace("\\", "/");
-        if (!path.StartsWith("/Game") && path.ToLower().StartsWith("/game")) path = $"/Game{path.Substring(5, path.Length - 5)}"; // Capitalize /Game if it's not already
+        if (!path.StartsWith("/Game") && path.ToLower().StartsWith("/game")) path = $"/Game{path.Substring(5, path.Length - 5)}";
         if (!path.ToLower().StartsWith("/game/") && path.ToLower() != "/game") path = $"/Game/{path}";
         
         List<int> removeIndexes = new();

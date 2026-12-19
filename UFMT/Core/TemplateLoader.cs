@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace UFMT.Core
@@ -7,6 +8,13 @@ namespace UFMT.Core
     internal static class TemplateLoader
     {
         private static Assembly asm = Assembly.GetExecutingAssembly();
+        internal static bool Exists(string Version, string filePath, string fullFileName)
+        {
+            Version = Version.Replace(".", "_").Replace("-", "_");
+            string[] names = asm.GetManifestResourceNames();
+            return names.Contains($"UFMT.{filePath}._{Version}.{fullFileName}") || names.Contains($"UFMT.{filePath}.{Version}.{fullFileName}");
+        }
+
         internal static byte[] GetEmbeddedFile(string Version, string filePath, string fullFileName)
         {
             Version = Version.Replace(".", "_").Replace("-", "_");

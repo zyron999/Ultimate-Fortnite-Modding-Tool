@@ -55,6 +55,7 @@
                 <TextBlock Text="Unreal Engine Pickaxe Import Path" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Left" Width="250"/>
                 <TextBox Text="{x:Bind Settings.UePickaxesPackagePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxWidth="700" LostFocus="ConvertToUePackagePath"/>
             </StackPanel>
+            <TextBlock Text="Created by Zyron &amp; Rogstah" Foreground="LightGray" FontSize="14" Margin="0,24,0,0"/>
         </StackPanel>
     </Grid>
 </Page>

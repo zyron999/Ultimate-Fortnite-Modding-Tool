@@ -112,7 +112,7 @@ def import_fbx(fbx_path, asset_name, use_base_head = False, use_hat_skeleton = F
         for path in task.imported_object_paths:
             unreal.log("SUCCESS => {}".format(path))
     else:
-        unreal.log_error("FAILED — no assets imported.")
+        unreal.log_error("FAILED - no assets imported.")
 
 
 def create_material_instance(mi_name):
@@ -130,7 +130,7 @@ def create_material_instance(mi_name):
         unreal.EditorAssetLibrary.save_loaded_asset(material_instance)
         unreal.log("SUCCESS => {}/{}".format(mi_destination_path, mi_name))
     else:
-        unreal.log_error("FAILED — could not create material instance: {}".format(mi_name))
+        unreal.log_error("FAILED - could not create material instance: {}".format(mi_name))
 
     return material_instance
 
@@ -140,7 +140,7 @@ def apply_materials_to_mesh(asset_name):
     mesh = unreal.load_asset(mesh_path)
 
     if not mesh:
-        unreal.log_error("FAILED — could not load mesh: {}".format(mesh_path))
+        unreal.log_error("FAILED - could not load mesh: {}".format(mesh_path))
         return
 
     materials = mesh.materials
@@ -167,7 +167,7 @@ def create_anim_blueprint(anim_bp_name, skeleton_asset_name):
     skeleton = unreal.load_asset(skeleton_path)
 
     if not skeleton:
-        unreal.log_error("FAILED — could not load skeleton: {}".format(skeleton_path))
+        unreal.log_error("FAILED - could not load skeleton: {}".format(skeleton_path))
         return None
 
     anim_bp = unreal.PhysicsImporter.create_anim_blueprint(
@@ -177,7 +177,7 @@ def create_anim_blueprint(anim_bp_name, skeleton_asset_name):
     )
 
     if not anim_bp:
-        unreal.log_error("FAILED — could not create anim blueprint: {}".format(anim_bp_name))
+        unreal.log_error("FAILED - could not create anim blueprint: {}".format(anim_bp_name))
         return None
 
     unreal.log("SUCCESS => {}/{}".format(fbx_destination_path, anim_bp_name))
@@ -229,14 +229,14 @@ def create_fake_cid():
         unreal.EditorAssetLibrary.save_loaded_asset(da)
         unreal.log("SUCCESS => {}".format(new_path))
     else:
-        unreal.log_error("FAILED — could not create fake cid: {}".format(cid))
+        unreal.log_error("FAILED - could not create fake cid: {}".format(cid))
 
 
 def import_animation(fbx_path):
     skeleton_asset_path = "/Game/Characters/Player/Male/Male_Avg_Base/Fortnite_M_Avg_Player_Skeleton"
     skeleton = unreal.load_asset(skeleton_asset_path)
     if not skeleton:
-        unreal.log_error("FAILED — could not load skeleton: {}".format(skeleton_asset_path))
+        unreal.log_error("FAILED - could not load skeleton: {}".format(skeleton_asset_path))
         return
 
     anim_data = unreal.FbxAnimSequenceImportData()
@@ -259,14 +259,14 @@ def import_animation(fbx_path):
 
     ui.automated_import_should_detect_type = False
 
-    ui.import_mesh = False  # no mesh
-    ui.import_animations = True  # animation track only
-    ui.import_as_skeletal = False  # not a skeletal-mesh import path
+    ui.import_mesh = False
+    ui.import_animations = True
+    ui.import_as_skeletal = False
     ui.import_materials = False
     ui.import_textures = False
     ui.create_physics_asset = False
-    ui.skeleton = skeleton  # required, UE won't import without it
-    ui.anim_sequence_import_data = anim_data  # animation transform/scale settings
+    ui.skeleton = skeleton
+    ui.anim_sequence_import_data = anim_data
 
     task = unreal.AssetImportTask()
     task.filename = fbx_path
@@ -292,7 +292,7 @@ def import_animation(fbx_path):
             else:
                 unreal.log_error("FAILED to cast or load asset as AnimSequence: {}".format(path))
     else:
-        unreal.log_error("FAILED — no animation imported from {}".format(fbx_path))
+        unreal.log_error("FAILED - no animation imported from {}".format(fbx_path))
 
 
 def run_physics_importer(mesh_asset_name, json_path):
@@ -318,11 +318,11 @@ def run_physics_importer(mesh_asset_name, json_path):
             unreal.log("SUCCESS => Created Physics Asset: {}/{}".format(physics_dest_path, physics_asset_name))
             unreal.log("SUCCESS => Linked to Skeletal Mesh: {}".format(skeletal_mesh_path))
         else:
-            unreal.log_error("FAILED — Importer returned null. Check if JSON data matches internal structural exports.")
+            unreal.log_error("FAILED - Importer returned null. Check if JSON data matches internal structural exports.")
 
 
     except Exception as e:
-        unreal.log_error("FAILED — Execution error trying to call PhysicsImporter: {}".format(str(e)))
+        unreal.log_error("FAILED - Execution error trying to call PhysicsImporter: {}".format(str(e)))
 
     return physics_asset
 
@@ -340,10 +340,10 @@ def run_animation_importer(anim_sequence_path, json_path):
         if success:
             unreal.log("SUCCESS => Imported animation data onto: {}".format(anim_sequence_path))
         else:
-            unreal.log_error("FAILED — Importer returned false for: {}".format(anim_sequence_path))
+            unreal.log_error("FAILED - Importer returned false for: {}".format(anim_sequence_path))
 
     except Exception as e:
-        unreal.log_error("FAILED — Execution error trying to call AnimationImporter: {}".format(str(e)))
+        unreal.log_error("FAILED - Execution error trying to call AnimationImporter: {}".format(str(e)))
 
     return success
 

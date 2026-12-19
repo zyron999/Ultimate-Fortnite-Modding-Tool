@@ -106,9 +106,9 @@ namespace UFMT.MaterialTextureAssignment
             while (oldTextureName != textureName)
             {
                 oldTextureName = textureName;
-                if (textureName.ToLower().StartsWith("t_")) textureName = textureName.Substring(2); // t is shorter for texture
-                if (textureName.ToLower().StartsWith("f_med_")) textureName = textureName.Substring(6); // f_med means the skin is a female, medium size (almost all fn br skins are medium size)
-                if (textureName.ToLower().StartsWith("m_med_")) textureName = textureName.Substring(6); // m_med means the skin is a male and medium size
+                if (textureName.ToLower().StartsWith("t_")) textureName = textureName.Substring(2);
+                if (textureName.ToLower().StartsWith("f_med_")) textureName = textureName.Substring(6);
+                if (textureName.ToLower().StartsWith("m_med_")) textureName = textureName.Substring(6);
             }
             return textureName;
         }
@@ -141,7 +141,6 @@ namespace UFMT.MaterialTextureAssignment
                 Material workingMat = allMaterials.FirstOrDefault
                 (mat => mat.SelectedDiffuse != "Default_Diffuse" && mat.SelectedMask != "Default_Mask" && mat.SelectedNormal != "Default_Normal" &&
                 mat.SelectedSpecular != "Default_Specular" && mat.Cp == missingTextureMat.Cp);
-                //Get the first material that is the same character part type and has all the textures correctly assigned
                 if (workingMat != null)
                 {
                     missingTextureMat.SelectedDiffuse = workingMat.SelectedDiffuse;

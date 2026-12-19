@@ -44,7 +44,6 @@ namespace UFMT.FnAssetsLogic
                     currentPskCp.Psk = Path.GetFileNameWithoutExtension(pskPath);
                     currentPskCp.PskPath = pskPath;
 
-                    // Heads and charms can't really have physics since they use base head skeleton and base tail skeleton
                     if (pskCpType != "Head" && pskCpType != "Charm")
                     {
                         currentPskCp.PhysicsAssetJsonPaths = Directory.GetFiles(Path.Combine(physicsPath, pskCpType), "*.json").ToList();

@@ -35,7 +35,6 @@ namespace UFMT.Core
 
                     if (chunkName.StartsWith("ANIMINFO"))
                     {
-                        // Skip directly to NumRawFrames at offset 164 (64B Name + 64B Group + 16B ints + 20B floats/StartBone/FirstRawFrame)
                         stream.Seek(chunkDataStart + 164, SeekOrigin.Begin);
                         return reader.ReadInt32()-1;
                     }

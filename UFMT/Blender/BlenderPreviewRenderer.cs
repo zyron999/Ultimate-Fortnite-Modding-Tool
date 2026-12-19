@@ -60,7 +60,6 @@ namespace UFMT.Blender
 
                 string jsonString = System.Text.Json.JsonSerializer.Serialize(exportData, AppJsonContext.Default.BlenderExportData);
 
-                // Base64 to prevent spaces or quotes 
                 var plainTextBytes = Encoding.UTF8.GetBytes(jsonString);
                 string base64Json = Convert.ToBase64String(plainTextBytes);
 
