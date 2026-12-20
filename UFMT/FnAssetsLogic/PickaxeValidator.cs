@@ -56,7 +56,7 @@ namespace UFMT.FnAssetsLogic
             if (!Directory.Exists(physicsPath)) 
             {
                 Directory.CreateDirectory(physicsPath);
-                Log.Warning($"Created missing Physics folder inside {sourcePath}"); // Continue with a warning since physics aren't mandatory
+                Log.Warning($"Created missing Physics folder inside {sourcePath}");
             } 
 
             string texturesPath = Path.Combine(sourcePath, "Textures");
@@ -130,7 +130,7 @@ namespace UFMT.FnAssetsLogic
 
             if (!validRarities.Contains(rarity))
             {
-                Log.Error($"{rarity} is not a valid rarity!"); // If the user loads a JSON with unrecognized rarity? idk this check is just in case
+                Log.Error($"{rarity} is not a valid rarity!");
                 return false;
             }
 
@@ -152,7 +152,6 @@ namespace UFMT.FnAssetsLogic
         string[] normalTextures, string[] specularTextures, List<string> materialNames, string mesh, string smallIcon, string largeIcon, List<string> allSoundWaves,
         string pid, string cookedAssetsPath, bool validateAfterCook = false)
         {
-            // if a pickaxe had none material, don't check if it exists because ue materials cannot be none since that's a keyword
             if (materialNames.Contains("None")) materialNames.Remove("None");
             if (materialNames.Contains("none")) materialNames.Remove("none");
             string contentCurrentPickaxePath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Content", uePickaxesOsPath, codename);

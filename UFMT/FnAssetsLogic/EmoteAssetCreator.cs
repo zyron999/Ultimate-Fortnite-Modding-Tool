@@ -108,7 +108,6 @@ namespace UFMT.FnAssets
                 var floatCurves = (ArrayPropertyData)rawCurveData.Value[0];
                 if (animationJson == string.Empty)
                 {
-                    // Remove DisableFaceOverride if no .json is provided since there is no way to get the animation's facial animations
                     var curveList = floatCurves.Value.ToList();
                     curveList.RemoveAt(2);
                     floatCurves.Value = curveList.ToArray();
@@ -249,7 +248,7 @@ namespace UFMT.FnAssets
             Console.WriteLine($"Changed the DisplayName in {eid} to {name}");
             ((TextPropertyData)export0["Description"]).CultureInvariantString.Value = description;
             Console.WriteLine($"Changed the Description in {eid} to {description}");
-            string displayNameKey = Guid.NewGuid().ToString("N").ToUpper(); //Generates a new key for the display name since multiple display names can't use the same key
+            string displayNameKey = Guid.NewGuid().ToString("N").ToUpper();
             string descriptionKey = Guid.NewGuid().ToString("N").ToUpper();
             ((TextPropertyData)export0["DisplayName"]).Value.Value = displayNameKey;
             ((TextPropertyData)export0["Description"]).Value.Value = descriptionKey;
@@ -264,11 +263,11 @@ namespace UFMT.FnAssets
                 Console.WriteLine($"Changed the Series in {eid} to {series}");
             }
 
-            export0.Data.RemoveAt(7); //Removes gameplay tags
+            export0.Data.RemoveAt(7);
 
             var rarityProperty = (EnumPropertyData)export0["Rarity"];
             rarityProperty.Value.Value.Value = $"EFortRarity::{rarity}";
-            if (rarity == "Uncommon") export0.Data.RemoveAt(3); //Removes the rarity property since no rarity is equal to uncommon in fn
+            if (rarity == "Uncommon") export0.Data.RemoveAt(3);
             else if (rarity == "Unattainable (Impossible T7)") rarityProperty.Value.Value.Value = $"EFortRarity::Unattainable";
             if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
             {

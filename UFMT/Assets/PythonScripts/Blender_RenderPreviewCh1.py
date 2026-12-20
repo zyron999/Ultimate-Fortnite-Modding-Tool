@@ -29,7 +29,6 @@ bpy.context.scene.collection.children.link(character_collection)
 default_collection = bpy.data.collections.get("Collection")
 for psk_path in psk_files:
     try:
-        # Note: scale=0.01 replaces bScaleDown=True in newer operators
         bpy.ops.psk.import_file(filepath=psk_path, scale=0.01)
 
         obj = bpy.context.active_object
@@ -41,7 +40,6 @@ for psk_path in psk_files:
 
         bpy.ops.psa.import_file(filepath=psa_path)
 
-        #Manually link the new action (Since 4.5 doesn't do it automatically)
         new_actions = set(bpy.data.actions) - pre_import_actions
         if new_actions:
             action = list(new_actions)[0]
@@ -123,9 +121,8 @@ for material_name in material_names:
                     else:
                         links.new(separateColor.outputs['Blue'], bsdf.inputs['Roughness'])
                         links.new(separateColor.outputs['Green'], bsdf.inputs['Metallic'])
-                    links.new(separateColor.outputs['Red'], bsdf.inputs['Specular IOR Level'])  # IOR Level
+                    links.new(separateColor.outputs['Red'], bsdf.inputs['Specular IOR Level'])
 
-                    # Map textures using calculated index
                     base_idx = matIndex * 4
                     diffuseTexture.image = bpy.data.images.load(texture_files[base_idx])
                     maskTexture.image = bpy.data.images.load(texture_files[base_idx + 1])
@@ -157,7 +154,7 @@ area1_obj.rotation_euler[1] = math.radians(-46.7647)
 area1_obj.rotation_euler[2] = math.radians(55.7184)
 area1_data.energy = 50
 area1_data.size = 1
-area1_data.use_shadow = False #Idk Ch1 graphics aren't really realistic so turn off shadows on the main light
+area1_data.use_shadow = False
 
 area2_data = bpy.data.lights.new(name="area2_data", type="AREA")
 area2_obj = bpy.data.objects.new("area2", area2_data)
@@ -199,7 +196,7 @@ diffuse_bsdf = sc_mat_nodes.new('ShaderNodeBsdfDiffuse')
 
 principled_bsdf = sc_mat_nodes.get('Principled BSDF')
 principled_bsdf.inputs['Roughness'].default_value = 1.0
-principled_bsdf.inputs['Specular IOR Level'].default_value = 0.0 #Specular IOR Level
+principled_bsdf.inputs['Specular IOR Level'].default_value = 0.0
 principled_bsdf.inputs['Base Color'].default_value = (0,0,0,0)
 
 sc_mat_links.new(diffuse_bsdf.outputs['BSDF'], shader_to_rgb.inputs['Shader'])

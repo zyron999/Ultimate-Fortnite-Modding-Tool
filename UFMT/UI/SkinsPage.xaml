@@ -225,7 +225,6 @@
                                     FontFamily="ms-appx:///Assets/Fonts/BurbankBigRegular-Black.otf#BurbankBigRegular-Black" UseLayoutRounding="False">
                                     <TextBlock.RenderTransform>
                                         <SkewTransform AngleX="-10"/>
-                                        <!--Makes it italic-->
                                     </TextBlock.RenderTransform>
                                 </TextBlock>
                             </Canvas>

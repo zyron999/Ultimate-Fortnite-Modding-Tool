@@ -7,7 +7,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-// Based on panzi's u4pak: https://github.com/panzi/u4pak
 
 namespace UFMT.u4Pak
 {

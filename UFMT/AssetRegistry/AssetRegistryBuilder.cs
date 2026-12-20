@@ -15,7 +15,6 @@ namespace UFMT.AssetRegistry
         string ueSkinsPackagePath, string ueEmotesPackagePath, string uePickaxesPackagePath, string currentCosmeticPath)
         {
             Console.WriteLine("Creating AssetRegistry.bin!");
-            // Just in case the user has the project folder named differently than the .uproject
             string cookedSkinsPath = Path.Combine(cookedAssetsPath, ueSkinsPackagePath.Substring(6, ueSkinsPackagePath.Length - 6).Replace("/", "\\"));
             string cookedEmotesPath = Path.Combine(cookedAssetsPath, ueEmotesPackagePath.Substring(6, ueEmotesPackagePath.Length - 6).Replace("/", "\\"));
             string cookedPickaxesPath = Path.Combine(cookedAssetsPath, uePickaxesPackagePath.Substring(6, uePickaxesPackagePath.Length - 6).Replace("/", "\\"));
@@ -200,7 +199,7 @@ namespace UFMT.AssetRegistry
         private static void DeleteOldFnGamePath(string emotePath)
         {
             string oldOutputPath = Path.Combine(emotePath, "Output", "FortniteGame");
-            if (Directory.Exists(oldOutputPath)) Directory.Delete(oldOutputPath, true); //For OG users ;)
+            if (Directory.Exists(oldOutputPath)) Directory.Delete(oldOutputPath, true);
         }
     }
 }

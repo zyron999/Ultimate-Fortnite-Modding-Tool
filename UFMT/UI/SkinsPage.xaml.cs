@@ -90,7 +90,6 @@ namespace UFMT.UI
                 {
                     seriesComboBox.Items.Add(series);
                 }
-                // Just in case the .json didn't contain all the default series
                 if (!seriesComboBox.Items.Contains("None"))
                 {
                     seriesComboBox.Items.Insert(0, "None");
@@ -193,7 +192,6 @@ namespace UFMT.UI
             {
                 try
                 {
-                    //Wait 250ms, if the user is still typing, this gets cancelled
                     await Task.Delay(250, token);
                 }
                 catch (TaskCanceledException)
@@ -204,7 +202,6 @@ namespace UFMT.UI
             CurrentSkin = new SkinData();
             UpdateDropdowns();
             if (!SkinValidator.ValidateAfterPathChange(CurrentSkinPathTextBox.Text, CurrentSkin)) return;
-            // Add new charm character part to the meshes folder if it doesn't already exist since skin folders created by older versions of UFMT don't have it
             string meshesCharmPath = Path.Combine(CurrentSkin.MeshesPath, "Charm");
             if (!Path.Exists(meshesCharmPath)) Directory.CreateDirectory(meshesCharmPath);
             Console.WriteLine($"Added new Charm folder to '{CurrentSkin.MeshesPath}'!");
@@ -240,7 +237,6 @@ namespace UFMT.UI
             MaterialTextureAssigner.AssignTexturesToAllMaterials(CurrentSkin.TexturesPath, CurrentSkin.Codename, CurrentSkin.Materials);
             characterCIDTextBox.Text = CurrentSkin.CID;
             LoadSkinConfigInto(Path.Combine(CurrentSkin.Path, $"{CurrentSkin.Codename}_Settings.json"), CurrentSkin);
-            //CurrentSkin.Name = "Testing!";
             UpdateDropdowns();
 
             CurrentSkin.PropertyChanged += (s, e) => SaveSkinConfig();
@@ -346,7 +342,7 @@ namespace UFMT.UI
 
             string cookedAssetsPath = Path.Combine(Path.GetDirectoryName(App.Settings.UeProjectPath),
             "Saved", "Cooked", "WindowsNoEditor", Path.GetFileNameWithoutExtension(App.Settings.UeProjectPath), "Content");
-            string ueSkinsOsPath = ueSkinsPackagePath.Substring(6, ueSkinsPackagePath.Length - 6).Replace("/", "\\"); //Remove /Game/ at the start and replace / with \
+            string ueSkinsOsPath = ueSkinsPackagePath.Substring(6, ueSkinsPackagePath.Length - 6).Replace("/", "\\");
             string pluginPath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Plugins", "PhysicsImporter");
             string physicsImporterPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", $"PhysicsImporter_{ueVer.Name}.zip");
 
@@ -498,7 +494,6 @@ namespace UFMT.UI
                 Directory.CreateDirectory(Path.Combine(SkinsPathTextBox.Text, CodenameFolderCreateTextBox.Text, "Source", "Meshes", cpType));
             }
 
-            // Don't create physics folders for head or charms since they don't have any physics
             Directory.CreateDirectory(Path.Combine(SkinsPathTextBox.Text, CodenameFolderCreateTextBox.Text, "Source", "Physics", "Body"));
             Directory.CreateDirectory(Path.Combine(SkinsPathTextBox.Text, CodenameFolderCreateTextBox.Text, "Source", "Physics", "FaceAcc"));
             Directory.CreateDirectory(Path.Combine(SkinsPathTextBox.Text, CodenameFolderCreateTextBox.Text, "Source", "Physics", "Hat"));
@@ -981,7 +976,7 @@ namespace UFMT.UI
                             existingMat.SbcGreen = jsonMat.SbcGreen;
                             existingMat.SbcAlpha = jsonMat.SbcAlpha;
 
-                            string jsonSelectedDiffuse = jsonMat.JsonSelectedDiffuse ?? jsonMat.SelectedDiffuse; // for old jsons that still contain SelectedDiffuse
+                            string jsonSelectedDiffuse = jsonMat.JsonSelectedDiffuse ?? jsonMat.SelectedDiffuse;
                             if (target.Textures.Contains(jsonSelectedDiffuse))
                             {
                                 existingMat.SelectedDiffuse = jsonSelectedDiffuse;

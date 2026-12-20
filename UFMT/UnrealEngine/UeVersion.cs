@@ -251,7 +251,7 @@ namespace UFMT.UnrealEngine
         };
         public static UeVersion Ue4_26_Modded_14_30 = Ue4_25 with
         {
-            FixRequiredFiles = (animationPaths, meshesPaths) => { }, //Nothing to fix 
+            FixRequiredFiles = (animationPaths, meshesPaths) => { },
             UassetApiEngineVer = EngineVersion.VER_UE4_26,
             Name = "UE_4.26_FnGameProj14.30",
             ReplaceCookedBaseHead = false,
@@ -305,7 +305,7 @@ namespace UFMT.UnrealEngine
                         if (b < 32 || b >= 127) return null;
                     }
 
-                    if (end - 1 == start) return null; // empty string, not useful as a signal
+                    if (end - 1 == start) return null;
 
                     return Encoding.ASCII.GetString(data, start, length - 1);
                 }
@@ -439,7 +439,7 @@ namespace UFMT.UnrealEngine
             ReplaceCookedBaseHead = false,
             Name = "UE_4.24",
             ReplaceDefaultEngineIni = false
-        }; //Currently doesn't work, I might work on it in the future, but there will be no physics assets support due to incompatible Animation blueprints
+        };
         public static Dictionary<string, UeVersion> UeVersions = new() { { "UE_4.25", Ue4_25 } , { "UE_4.26", Ue4_26 },
             { "UE_4.26_FnGameProj14.30", Ue4_26_Modded_14_30 }, { "UE_4.22", Ue4_22 },{ "UE_4.23_FnGameProj8.51", Ue4_23_Modded_8_51},
             { "UE_4.23_FnGameProj9.10", Ue4_23_Modded_9_10}, { "UE_4.23_FnGameProj9.41", Ue4_23_Modded_9_41},

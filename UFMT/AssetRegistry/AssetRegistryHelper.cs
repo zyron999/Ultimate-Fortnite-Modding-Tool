@@ -9,7 +9,6 @@ using System.Text;
 using UAssetAPI;
 using UAssetAPI.PropertyTypes.Objects;
 
-// Adapted from QueenIO - https://github.com/Code-Vein-Tool-Hub/QueenIO
 
 namespace UFMT
 {
@@ -42,7 +41,7 @@ namespace UFMT
         }
         public class AssetRegistry
         {
-            public byte[] Header { get; set; } //Probably a guid
+            public byte[] Header { get; set; }
             public uint Unknown { get; set; }
             public List<FAssetData> fAssetDatas { get; set; } = new List<FAssetData>();
             public Dictionary<FString, uint> keyValuePairs { get; set; } = new Dictionary<FString, uint>();
@@ -67,13 +66,11 @@ namespace UFMT
 
                 List<FString> StringTable = new List<FString>();
 
-                //Read Header Info
                 Header = bs.ReadBytes(16);
                 Unknown = bs.ReadUInt32();
                 long StringOffset = bs.ReadInt64();
                 uint EntryCount = bs.ReadUInt32();
 
-                //Move to the string table since this info is needed for AssetData
                 bs.Seek(StringOffset, SeekOrigin.Begin);
                 uint stringcount = bs.ReadUInt32();
 
@@ -81,7 +78,6 @@ namespace UFMT
                 {
                     FString fstring = new FString();
                     int stringSize = bs.ReadInt32();
-                    //Check if string is unicode by seeing if it's negative
                     if (stringSize > 0)
                     {
                         fstring.Value = Encoding.ASCII.GetString(bs.ReadBytes(stringSize)).Replace("\0", "");
@@ -98,7 +94,6 @@ namespace UFMT
                     keyValuePairs.Add(fstring, i);
                 }
 
-                //Read each FAssetData
                 bs.Seek(0x20, SeekOrigin.Begin);
                 for (uint i = 0; i < EntryCount; i++)
                 {
@@ -189,7 +184,6 @@ namespace UFMT
                     bs.Write((uint)fassdata.PackageTags);
                 }
 
-                //Random 8 bytes between the FAssetData array and the String table, why???
                 bs.Write((long)0);
 
                 long stringTablePOS = bs.Tell();
@@ -238,53 +232,23 @@ namespace UFMT
         }
         public sealed class BinaryStream : IDisposable
         {
-            // Must be at least 8, for UInt64.
             private const int _bufferLength = 8;
             private const int _dynaBufferLength = 4096;
             private readonly bool _leaveOpen;
 
-            /// <summary>true to use little endian when reading, false to use big endian.</summary>
-            public bool IsLittleEndian;
+                        public bool IsLittleEndian;
 
             private byte[] _buffer = new byte[_bufferLength];
             private Decoder _cDecoderV;
             private Encoding _cEncoding;
             private Stream _stream;
 
-            /// <summary>
-            ///     Initializes a new instance of the <c>BinaryStream</c> class based on the supplied stream and a UTF-16
-            ///     character encoding.
-            /// </summary>
-            /// <param name="stream">The supplied stream.</param>
-            /// <param name="littleEndian">true to read multi-byte numbers as little endian; false for big endian.</param>
-            /// <param name="leaveOpen">
-            ///     true to leave the stream open after the <c>BinaryStream</c> object is disposed; otherwise,
-            ///     false.
-            /// </param>
-            /// <exception cref="System.ArgumentException">
-            ///     The stream does not support reading or writing, or the stream is already
-            ///     closed.
-            /// </exception>
-            /// <exception cref="System.ArgumentNullException"><c>stream</c> is null.</exception>
-            public BinaryStream(Stream stream, bool littleEndian = true, bool leaveOpen = false)
+                        public BinaryStream(Stream stream, bool littleEndian = true, bool leaveOpen = false)
                 : this(stream, Encoding.Unicode, littleEndian, leaveOpen)
             {
             }
 
-            /// <summary>Initializes a new instance of the <c>BinaryStream</c> class based on the supplied stream.</summary>
-            /// <param name="stream">The supplied stream.</param>
-            /// <param name="encoding">The character encoding to use.</param>
-            /// <param name="littleEndian">true to read multi-byte numbers as little endian; false for big endian.</param>
-            /// <param name="leaveOpen">
-            ///     true to leave the stream open after the <c>BinaryStream</c> object is disposed; otherwise,
-            ///     false.
-            /// </param>
-            /// <exception cref="System.ArgumentException">
-            ///     The stream does not support reading or writing, or the stream is already
-            ///     closed.
-            /// </exception>
-            /// <exception cref="System.ArgumentNullException"><c>stream</c> or <c>encoding</c> is null.</exception>
-            public BinaryStream(Stream stream, Encoding encoding, bool littleEndian = true, bool leaveOpen = false)
+                        public BinaryStream(Stream stream, Encoding encoding, bool littleEndian = true, bool leaveOpen = false)
             {
                 if (stream == null)
                 {
@@ -316,8 +280,7 @@ namespace UFMT
                 }
             }
 
-            /// <summary>The character encoding to use.</summary>
-            public Encoding TextEncoding
+                        public Encoding TextEncoding
             {
                 get { return _cEncoding; }
                 set
@@ -331,8 +294,7 @@ namespace UFMT
                 }
             }
 
-            /// <summary>Exposes access to the underlying stream of the <c>BinaryStream</c>.</summary>
-            public Stream BaseStream
+                        public Stream BaseStream
             {
                 get
                 {
@@ -344,26 +306,22 @@ namespace UFMT
                 }
             }
 
-            /// <summary>true if the stream is open, false if it has been disposed.</summary>
-            public bool IsOpen
+                        public bool IsOpen
             {
                 get { return _stream != null; }
             }
 
-            /// <summary>true if the stream supports reading, false if not.</summary>
-            public bool CanRead
+                        public bool CanRead
             {
                 get { return _stream != null ? _stream.CanRead : false; }
             }
 
-            /// <summary>true if the stream supports writing, false if not.</summary>
-            public bool CanWrite
+                        public bool CanWrite
             {
                 get { return _stream != null ? _stream.CanWrite : false; }
             }
 
-            /// <summary>Releases the managed resources.</summary>
-            public void Dispose()
+                        public void Dispose()
             {
                 if (_stream != null)
                 {
@@ -376,8 +334,7 @@ namespace UFMT
                 _buffer = null;
             }
 
-            /// <summary>Closes the current <c>BinaryStream</c> and the underlying stream.</summary>
-            public void Close()
+                        public void Close()
             {
                 Dispose();
             }
@@ -392,25 +349,16 @@ namespace UFMT
                 }
             }
 
-            /// <summary>Sets the position within the stream.</summary>
-            /// <param name="offset">A byte offset relative to <c>origin</c>.</param>
-            /// <param name="origin">A value indicating the reference point from which the new position is to be obtained.</param>
-            /// <returns>The position with the current stream.</returns>
-            public long Seek(long offset, SeekOrigin origin)
+                        public long Seek(long offset, SeekOrigin origin)
             {
                 return _stream.Seek(offset, origin);
             }
 
-            /// <summary>Returns the current position within the stream.</summary>
-            /// <returns>The position with the current stream.</returns>
-            public long Tell()
+                        public long Tell()
             {
                 return _stream.Position;
             }
-            /// <summary>Change the position of the Stream by the value given.</summary>
-            /// <param name="newpos">A value containing the new position wanted inside the Stream.</param>
-            /// <returns>The position with the current stream.</returns>
-            public long ChangePosition(int newpos)
+                        public long ChangePosition(int newpos)
             {
                 _stream.Position = newpos;
                 return _stream.Position;
@@ -488,18 +436,7 @@ namespace UFMT
                 return count;
             }
 
-            /// <summary>Reads the specified number of bytes from the stream, starting from a specified point in the byte array.</summary>
-            /// <param name="buffer">The buffer to read data into.</param>
-            /// <param name="index">The starting point in the buffer at which to begin reading into the buffer.</param>
-            /// <param name="count">The number of bytes to read.</param>
-            /// <returns>
-            ///     The number of bytes read into <c>buffer</c>. This might be less than the number of bytes requested if that
-            ///     many bytes are not available, or it might be zero if the end of the stream is reached.
-            /// </returns>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public int Read(byte[] buffer, int index, int count)
+                        public int Read(byte[] buffer, int index, int count)
             {
                 if (_stream == null)
                 {
@@ -512,47 +449,19 @@ namespace UFMT
                 return _stream.Read(buffer, index, count);
             }
 
-            /// <summary>Reads a Boolean value from the current stream and advances the current position of the stream by one byte.</summary>
-            /// <returns>true if the byte is nonzero; otherwise, false.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public bool ReadBoolean()
+                        public bool ReadBoolean()
             {
                 FillBuffer(1);
                 return _buffer[0] != 0;
             }
 
-            /// <summary>Reads the next byte from the current stream and advances the current position of the stream by one byte.</summary>
-            /// <returns>The next byte read from the current stream.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public byte ReadByte()
+                        public byte ReadByte()
             {
                 FillBuffer(1);
                 return _buffer[0];
             }
 
-            /// <summary>
-            ///     Reads the specified number of bytes from the current stream into a byte array and advances the current
-            ///     position by that number of bytes.
-            /// </summary>
-            /// <param name="count">
-            ///     The number of bytes to read. This value must be 0 or a non-negative number or an exception will
-            ///     occur.
-            /// </param>
-            /// <returns>
-            ///     A byte array containing data read from the underlying stream. This might be less than the number of bytes
-            ///     requested if the end of the stream is reached.
-            /// </returns>
-            /// <exception cref="System.ArgumentOutOfRangeException"><c>count</c> is negative.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public byte[] ReadBytes(int count)
+                        public byte[] ReadBytes(int count)
             {
                 if (count < 0)
                 {
@@ -589,21 +498,7 @@ namespace UFMT
                 return buffer;
             }
 
-            /// <summary>
-            ///     Reads the specified number of characters from the current stream, returns the data in a character array, and
-            ///     advances the current position in accordance with the Encoding and the specific characters being read from the
-            ///     stream.
-            /// </summary>
-            /// <param name="count">The number of characters to read.</param>
-            /// <returns>
-            ///     A character array containing data read from the underlying stream. This might be less than the number of
-            ///     characters requested if the end of the stream is reached.
-            /// </returns>
-            /// <exception cref="System.ArgumentOutOfRangeException"><c>count</c> is negative.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public char[] ReadChars(int count)
+                        public char[] ReadChars(int count)
             {
                 if (_stream == null)
                 {
@@ -626,13 +521,7 @@ namespace UFMT
                 return buffer;
             }
 
-            /// <summary>Reads a NULL-terminated Unicode string from the current stream.</summary>
-            /// <returns>The string being read without the terminating NULL.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public string ReadCString()
+                        public string ReadCString()
             {
                 if (_stream == null)
                 {
@@ -658,13 +547,7 @@ namespace UFMT
                 return s.ToString();
             }
 
-            /// <summary>Reads a NULL-terminated string Encoded with Shift-JIS from the current stream.</summary>
-            /// <returns>The string being read without the terminating NULL.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public string ReadShiftJISString()
+                        public string ReadShiftJISString()
             {
                 if (_stream == null)
                 {
@@ -747,46 +630,19 @@ namespace UFMT
                 return new Guid(sbuffer);
             }
 
-            /// <summary>
-            ///     Reads a 2-byte unsigned integer from the current stream respecting <c>IsLittleEndian</c> and advances the
-            ///     position of the stream by two bytes.
-            /// </summary>
-            /// <returns>A 2-byte unsigned integer read from this stream.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public ushort ReadUInt16()
+                        public ushort ReadUInt16()
             {
                 FillBuffer(2);
                 return (ushort)(_buffer[0] | (_buffer[1] << 8));
             }
 
-            /// <summary>
-            ///     Reads a 4-byte unsigned integer from the current stream respecting <c>IsLittleEndian</c> and advances the
-            ///     position of the stream by four bytes.
-            /// </summary>
-            /// <returns>A 4-byte unsigned integer read from this stream.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public uint ReadUInt32()
+                        public uint ReadUInt32()
             {
                 FillBuffer(4);
                 return (uint)(_buffer[0] | (_buffer[1] << 8) | (_buffer[2] << 16) | (_buffer[3] << 24));
             }
 
-            /// <summary>
-            ///     Reads a 8-byte unsigned integer from the current stream respecting <c>IsLittleEndian</c> and advances the
-            ///     position of the stream by eight bytes.
-            /// </summary>
-            /// <returns>A 8-byte unsigned integer read from this stream.</returns>
-            /// <exception cref="System.IO.EndOfStreamException">The end of the stream is reached.</exception>
-            /// <exception cref="System.IO.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public ulong ReadUInt64()
+                        public ulong ReadUInt64()
             {
                 FillBuffer(8);
                 return _buffer[0] | ((ulong)_buffer[1] << 8) | ((ulong)_buffer[2] << 16) | ((ulong)_buffer[3] << 24) |
@@ -809,16 +665,7 @@ namespace UFMT
                 return unchecked((long)ReadUInt64());
             }
 
-            /// <summary>Copies this stream to another stream.</summary>
-            /// <param name="v">A <c>Stream</c> to write to.</param>
-            /// <exception cref="System.ArgumentNullException"><c>v</c> is null.</exception>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">
-            ///     The stream does not support reading or <c>v</c> does not support
-            ///     writing.
-            /// </exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void CopyTo(Stream v)
+                        public void CopyTo(Stream v)
             {
                 if (_stream == null)
                 {
@@ -844,9 +691,7 @@ namespace UFMT
 
             #region Writing functions
 
-            /// <summary>Clears all buffers for the current writer and causes any buffered data to be written to the underlying device.</summary>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Flush()
+                        public void Flush()
             {
                 if (_stream == null)
                 {
@@ -855,15 +700,7 @@ namespace UFMT
                 _stream.Flush();
             }
 
-            /// <summary>
-            ///     Writes a string to this stream in the Encoding, and advances the current position of the stream in accordance
-            ///     with the encoding used and the specific characters being written to the stream.
-            /// </summary>
-            /// <param name="v">The value to write.</param>
-            /// <exception cref="IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(char[] v)
+                        public void Write(char[] v)
             {
                 if (_stream == null)
                 {
@@ -910,17 +747,7 @@ namespace UFMT
                 _stream.Write(buffer2, 0, buffer.Length * 2);
             }
 
-            /// <summary>Writes a region of a byte array to the current stream.</summary>
-            /// <param name="buffer">A byte array containing the data to write.</param>
-            /// <param name="index">The starting point in <c>buffer</c> at which to begin writing.</param>
-            /// <param name="count">The number of bytes to write.</param>
-            /// <exception cref="System.ArgumentException">The buffer length minus <c>index</c> is less than <c>count</c>.</exception>
-            /// <exception cref="System.ArgumentNullException"><c>buffer</c> is null.</exception>
-            /// <exception cref="System.ArgumentOutOfRangeException"><c>index</c> or <c>count</c> is negative.</exception>
-            /// <exception cref="IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(byte[] buffer, int index, int count)
+                        public void Write(byte[] buffer, int index, int count)
             {
                 if (_stream == null)
                 {
@@ -949,12 +776,7 @@ namespace UFMT
                 _stream.Write(buffer, index, count);
             }
 
-            /// <summary>Writes a one-byte Boolean value to the current stream, with 0 representing false and 1 representing true.</summary>
-            /// <param name="v">The Boolean value to write.</param>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(bool v)
+                        public void Write(bool v)
             {
                 if (_stream == null)
                 {
@@ -967,12 +789,7 @@ namespace UFMT
                 _stream.WriteByte(v ? (byte)1 : (byte)0);
             }
 
-            /// <summary>Writes an unsigned byte to the current stream and advances the stream position by one byte.</summary>
-            /// <param name="v">The unsigned byte to write.</param>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(byte v)
+                        public void Write(byte v)
             {
                 if (_stream == null)
                 {
@@ -985,13 +802,7 @@ namespace UFMT
                 _stream.WriteByte(v);
             }
 
-            /// <summary>Writes a byte array to the underlying stream.</summary>
-            /// <param name="buffer">A byte array containing the data to write.</param>
-            /// <exception cref="System.ArgumentNullException"><c>buffer</c> is null.</exception>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(byte[] buffer)
+                        public void Write(byte[] buffer)
             {
                 if (_stream == null)
                 {
@@ -1008,15 +819,7 @@ namespace UFMT
                 _stream.Write(buffer, 0, buffer.Length);
             }
 
-            /// <summary>
-            ///     Writes a two-byte unsigned integer to the current stream respecting <c>IsLittleEndian</c> and advances the
-            ///     stream position by two bytes.
-            /// </summary>
-            /// <param name="v">The two-byte unsigned integer to write.</param>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(ushort v)
+                        public void Write(ushort v)
             {
                 if (_stream == null)
                 {
@@ -1035,15 +838,7 @@ namespace UFMT
                 _stream.Write(_buffer, 0, 2);
             }
 
-            /// <summary>
-            ///     Writes a four-byte unsigned integer to the current stream respecting <c>IsLittleEndian</c> and advances the
-            ///     stream position by four bytes.
-            /// </summary>
-            /// <param name="v">The four-byte unsigned integer to write.</param>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(uint v)
+                        public void Write(uint v)
             {
                 if (_stream == null)
                 {
@@ -1064,15 +859,7 @@ namespace UFMT
                 _stream.Write(_buffer, 0, 4);
             }
 
-            /// <summary>
-            ///     Writes an eight-byte unsigned integer to the current stream respecting <c>IsLittleEndian</c> and advances the
-            ///     stream position by eight bytes.
-            /// </summary>
-            /// <param name="v">The eight-byte unsigned integer to write.</param>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">The stream does not support reading.</exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(ulong v)
+                        public void Write(ulong v)
             {
                 if (_stream == null)
                 {
@@ -1112,16 +899,7 @@ namespace UFMT
                 Write(unchecked((ulong)v));
             }
 
-            /// <summary>Writes a <c>Stream</c> to the underlying stream.</summary>
-            /// <param name="v">A <c>Stream</c> to write.</param>
-            /// <exception cref="System.ArgumentNullException"><c>v</c> is null.</exception>
-            /// <exception cref="System.IOException">An I/O error occurs.</exception>
-            /// <exception cref="System.NotSupportedException">
-            ///     The stream does not support writing or <c>v</c> does not support
-            ///     reading.
-            /// </exception>
-            /// <exception cref="System.ObjectDisposedException">The stream is closed.</exception>
-            public void Write(Stream v)
+                        public void Write(Stream v)
             {
                 if (_stream == null)
                 {
@@ -1147,8 +925,6 @@ namespace UFMT
         }
         public static class AssetRegistryHelper
         {
-            // Based on AssetRegistryInjector by Code-Vein-Tool-Hub, but with modifications to make it work
-            // https://github.com/Code-Vein-Tool-Hub/AssetRegistryTool
             public static void Inject(byte[] assetRegistryInBytes, string[] files, string outputPath)
             {
                 AssetRegistry assetRegistry = new AssetRegistry();

@@ -29,7 +29,7 @@ namespace UFMT.UnrealEngine
             {
                 FileName = ueExecutablePath,
                 Arguments = arguments,
-                UseShellExecute = false, //This must be false for EnvironmentVariables to work
+                UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = false

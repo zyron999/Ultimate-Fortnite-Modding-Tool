@@ -40,7 +40,7 @@ namespace UFMT.FnAssets
             }
 
             string cookedBaseHeadPath = Path.Combine(cookedAssetsPath, "Base", "Head", "Skeleton");
-            if (fnVerNumber == "9.41") cookedBaseHeadPath = Path.Combine(cookedAssetsPath, "Modding", "Base_Head"); // 9.41 uses a different location for base head
+            if (fnVerNumber == "9.41") cookedBaseHeadPath = Path.Combine(cookedAssetsPath, "Modding", "Base_Head");
 
             string outputBaseHeadPath = Path.Combine(outputFnGamePath, baseHeadPath);
 
@@ -54,7 +54,7 @@ namespace UFMT.FnAssets
                     File.WriteAllBytes(Path.Combine(cookedBaseHeadPath, Path.ChangeExtension(fileName, ".uexp")), 
                     TemplateLoader.GetEmbeddedFile(ueVersionName, "CookedUeAssets.BaseHead", Path.ChangeExtension(fileName, ".uexp")));
                 }
-            } // Replace the files inside cooked ue folders
+            }
 
             foreach (string file in Directory.GetFiles(cookedBaseHeadPath))
             {
@@ -303,7 +303,6 @@ namespace UFMT.FnAssets
 
             if (string.IsNullOrEmpty(lobbyAnimationJson)) 
             {
-                // Remove DisableFaceOverride if no .json is provided since there is no way to get the animation's facial animations
                 var rawCurveData = (StructPropertyData)idleAnimationExport0["RawCurveData"];
                 var floatCurves = (ArrayPropertyData)rawCurveData["FloatCurves"];
                 var curveList = floatCurves.Value.ToList();
@@ -373,7 +372,7 @@ namespace UFMT.FnAssets
             var rarity = (EnumPropertyData)cidExport0["Rarity"];
             rarity.Value.Value.Value = $"EFortRarity::{skinRarity}";
 
-            if (skinRarity == "Uncommon") cidExport0.Data.RemoveAt(1); //Removes the rarity property since no rarity is equal to uncommon in fn
+            if (skinRarity == "Uncommon") cidExport0.Data.RemoveAt(1);
             else if (skinRarity == "Unattainable (Impossible T7)") rarity.Value.Value.Value = $"EFortRarity::Unattainable";
             if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && skinRarity != "Uncommon")
             {
@@ -393,11 +392,11 @@ namespace UFMT.FnAssets
             Console.WriteLine($"Changed the DisplayName in {cid} to {name}");
             ((TextPropertyData)cidExport0["Description"]).CultureInvariantString.Value = description;
             Console.WriteLine($"Changed the Description in {cid} to {description}");
-            string displayNameKey = Guid.NewGuid().ToString("N").ToUpper(); //Generates a new key for the display name since multiple display names can't use the same key
+            string displayNameKey = Guid.NewGuid().ToString("N").ToUpper();
             string descriptionKey = Guid.NewGuid().ToString("N").ToUpper();
             ((TextPropertyData)cidExport0["DisplayName"]).Value.Value = displayNameKey;
             ((TextPropertyData)cidExport0["Description"]).Value.Value = descriptionKey;
-            cidExport0.Data.RemoveAt(skinRarity == "Uncommon" ? 4 : 5); //Removes gameplay tags
+            cidExport0.Data.RemoveAt(skinRarity == "Uncommon" ? 4 : 5);
 
             if (series == "None") cidExport0.Data.RemoveAt(skinRarity == "Uncommon" ? 5 : 6);
             else

@@ -24,12 +24,10 @@ try:
 
     fbx_file_path = args[0]
 
-    # Clean scene without resetting factory add-ons
     if bpy.ops.object.select_all.poll():
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.object.delete()
 
-    # Import FBX
     if hasattr(bpy.ops.wm, "fbx_import"):
         bpy.ops.wm.fbx_import(filepath=fbx_file_path)
     elif hasattr(bpy.ops.import_scene, "fbx"):
@@ -126,7 +124,6 @@ try:
         if new_shape_key not in obj.data.shape_keys.key_blocks:
             combine_shape_keys(obj, new_shape_key, data)
 
-    # Export using Better FBX Exporter
     bpy.ops.better_export.fbx(
         filepath=fbx_file_path,
         use_optimize_for_game_engine=False,

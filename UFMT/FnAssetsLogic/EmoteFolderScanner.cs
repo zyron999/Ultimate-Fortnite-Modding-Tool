@@ -77,7 +77,6 @@ namespace UFMT.FnAssetsLogic
             string[] introSoundFilePaths = Directory.GetFiles(introSoundFolderPath);
 
 
-            // Emotes made with older versions of UFMT only had loop support and it was directly in sound folder so if it's found move it to loop folder
             if (soundFilePaths.Length == 1)
             {
                 if (loopSoundFilePaths.Length == 0) 
@@ -189,20 +188,18 @@ namespace UFMT.FnAssetsLogic
             using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read))
             using (var br = new BinaryReader(fs))
             {
-                // Read RIFF chunk descriptor
-                fs.Position = 22; // Jump to channel count property
+                fs.Position = 22;
                 short channels = br.ReadInt16();
 
-                fs.Position = 24; // Jump to sample rate
+                fs.Position = 24;
                 int sampleRate = br.ReadInt32();
 
-                fs.Position = 34; // Jump to bits per sample
+                fs.Position = 34;
                 short bitsPerSample = br.ReadInt16();
 
-                fs.Position = 40; // Jump to data size section
+                fs.Position = 40;
                 int dataSize = br.ReadInt32();
 
-                // Calculate duration in seconds
                 double durationInSeconds = (double)dataSize / (sampleRate * channels * (bitsPerSample / 8));
 
                 time = TimeSpan.FromSeconds(durationInSeconds);
