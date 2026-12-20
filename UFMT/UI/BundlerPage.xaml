@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="UFMT.UI.BundlerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:UFMT.UI"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid>
+        <ScrollViewer>
+            <StackPanel Margin="32" Spacing="32">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Paks Folder" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="The folder that contains the .pak files you want to combine. All paks must be made with UFMT for the same Fortnite version."
+                               Margin="0,0,0,8" Foreground="LightGray" FontSize="15" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="PaksPathTextBox" Width="500" TextChanged="PaksPathTextBox_TextChanged"
+                                 PlaceholderText="C:\Users\Example\Desktop\MyPaks"/>
+                        <Button Content="Browse" Click="BrowseButton_Click" VerticalAlignment="Bottom"/>
+                        <Button Content="Refresh" Click="RefreshButton_Click" VerticalAlignment="Bottom"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Paks to Bundle" FontSize="20" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                        <Button Content="Select all" Click="SelectAllButton_Click"/>
+                        <Button Content="Select none" Click="SelectNoneButton_Click"/>
+                        <TextBlock x:Name="SelectionInfoText" Text="0 of 0 selected" Foreground="LightGray" FontSize="15"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <ListView x:Name="PaksList" SelectionMode="Multiple" Width="700" MaxHeight="360"
+                              HorizontalAlignment="Left" SelectionChanged="PaksList_SelectionChanged">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:BundlerPakItem">
+                                <Grid ColumnSpacing="16" Padding="4,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Name}" FontSize="16" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind SizeText}" Foreground="LightGray"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="EmptyListText" Text="No .pak files were found in this folder." Foreground="LightGray"
+                               FontSize="15" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Bundle Name" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="The bundled pak is saved as z_[name].pak inside a Bundled folder next to your paks."
+                               Margin="0,0,0,8" Foreground="LightGray" FontSize="15" TextWrapping="Wrap"/>
+                    <TextBox x:Name="BundleNameTextBox" Width="300" HorizontalAlignment="Left" MaxLength="40"
+                             PlaceholderText="BundledCosmetics" TextChanged="BundleNameTextBox_TextChanged"/>
+                </StackPanel>
+
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Export settings" FontSize="20" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Name="BundleButton" Content="Bundle" Style="{StaticResource AccentButtonStyle}"
+                                Click="BundleButton_Click" IsEnabled="False"/>
+                        <Button x:Name="OpenFolderButton" Content="Open output folder" Click="OpenFolderButton_Click"
+                                Visibility="Collapsed"/>
+                        <ProgressRing x:Name="BundleProgressRing" IsActive="False" Width="24" Height="24"/>
+                    </StackPanel>
+                    <TextBlock x:Name="StatusText" Text="" Foreground="LightGray" FontSize="15" TextWrapping="Wrap"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

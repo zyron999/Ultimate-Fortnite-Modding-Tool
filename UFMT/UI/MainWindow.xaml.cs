@@ -74,8 +74,6 @@ namespace UFMT
         }
         private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
         {
-            // Forces focus away from any focused TextBox before navigating, so LostFocus
-            // fires and the x:Bind value commits before the new page reads settings
             var options = new FindNextElementOptions { SearchRoot = this.Content };
             FocusManager.TryMoveFocus(FocusNavigationDirection.Next, options);
             if (args.IsSettingsInvoked)
@@ -88,6 +86,7 @@ namespace UFMT
                 if (tag == "SkinsPage") ContentFrame.Navigate(typeof(SkinsPage));
                 if (tag == "EmotesPage") ContentFrame.Navigate(typeof(EmotesPage));
                 if (tag == "PickaxesPage") ContentFrame.Navigate(typeof(PickaxesPage));
+                if (tag == "BundlerPage") ContentFrame.Navigate(typeof(BundlerPage));
             }
         }
     }

@@ -84,7 +84,6 @@ namespace UFMT.UI
                 {
                     seriesComboBox.Items.Add(series);
                 }
-                // Just in case the .json didn't contain all the default series
                 if (!seriesComboBox.Items.Contains("None"))
                 {
                     seriesComboBox.Items.Insert(0, "None");
@@ -296,11 +295,31 @@ namespace UFMT.UI
             Log.Success($"Reimported {CurrentPickaxe.Codename}!");
         }
 
+        private async Task ShowTemplatesMissingDialog(string version, string animationType)
+        {
+            string supported = string.Join(", ", FnVersionsData.FnVersions.Values
+                .Where(v => PickaxeAssetCreator.GetMissingTemplates(v, animationType).Count == 0)
+                .Select(v => v.Name));
+            string folder = "CookedUeAssets\\" + version.Replace('.', '_');
+            string message = $"UFMT does not include the pickaxe templates for Fortnite {version}, so a pickaxe cannot be exported for it yet.\n\n" +
+                (supported.Length > 0 ? $"Pickaxes are available for: {supported}.\n\n" : "") +
+                $"To add support, place the cooked pickaxe templates from a working {version} build in {folder} and rebuild UFMT. The full list is in the console.";
+            var dialog = new ContentDialog
+            {
+                Title = "Pickaxes are not available for this version",
+                Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+                CloseButtonText = "OK",
+                XamlRoot = this.Content.XamlRoot
+            };
+            await dialog.ShowAsync();
+        }
+
         private async void ExportButton_Click(object sender, RoutedEventArgs e)
         {
 
             try
             {
+                Log.Test($"Current pickaxe animation is {CurrentPickaxe.AnimType}");
                 PickaxeData exportPickaxe = CurrentPickaxe.Clone();
                 UeVersion currentUeVersion = CurrentUeVersion;
                 FnVersion currentFnVersion = CurrentFnVersion;
@@ -310,6 +329,15 @@ namespace UFMT.UI
                 string ueEmotesPackagePath = App.Settings.UeEmotesPackagePath;
                 string ueSkinsPackagePath = App.Settings.UeSkinsPackagePath;
                 bool success = true;
+
+                var missingTemplates = PickaxeAssetCreator.GetMissingTemplates(currentFnVersion, exportPickaxe.AnimType);
+                if (missingTemplates.Count > 0)
+                {
+                    string shownTemplates = string.Join(", ", missingTemplates.Take(10)) + (missingTemplates.Count > 10 ? $" (+{missingTemplates.Count - 10} more)" : "");
+                    Log.Error($"Pickaxes are not supported for Fortnite {currentFnVersion.Name} yet because these template files are missing: {shownTemplates}");
+                    await ShowTemplatesMissingDialog(currentFnVersion.Name, exportPickaxe.AnimType);
+                    return;
+                }
 
                 if (!PickaxeValidator.ValidateBeforeExportProcess(uePickaxesPackagePath, ueProjectPath, ueExecutablePath, exportPickaxe.Name, exportPickaxe.Description,
                 exportPickaxe.Rarity, rarityComboBox.Items.Select(item => item as string).ToArray(), currentUeVersion, CurrentFnVersion)) return;
@@ -323,7 +351,7 @@ namespace UFMT.UI
                 string cookedAssetsPath = Path.Combine(Path.GetDirectoryName(ueProjectPath),
                 "Saved", "Cooked", "WindowsNoEditor", Path.GetFileNameWithoutExtension(ueProjectPath), "Content"); ;
                 string outputFnGamePath = Path.Combine(exportPickaxe.Path, "Output", currentFnVersion.Name, "FortniteGame");
-                string uePickaxesOsPath = uePickaxesPackagePath.Substring(6, uePickaxesPackagePath.Length - 6).Replace("/", "\\"); //Remove /Game/ at the start and replace / with \
+                string uePickaxesOsPath = uePickaxesPackagePath.Substring(6, uePickaxesPackagePath.Length - 6).Replace("/", "\\");
                 string pluginPath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Plugins", "PhysicsImporter");
                 string physicsImporterPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", $"PhysicsImporter_{currentUeVersion.Name}.zip");
                 string cookedExportPickaxePath = Path.Combine(cookedAssetsPath, uePickaxesOsPath, exportPickaxe.Codename);
@@ -360,7 +388,7 @@ namespace UFMT.UI
                 AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, currentUeVersion.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath, uePickaxesPackagePath, 
                 exportPickaxe.Path);
                 PickaxeAssetCreator.CopyFilesFromUe(OutputFnGameExportPickaxeFolder, new DirectoryInfo(cookedExportPickaxePath), exportPickaxe.AnimType, 
-                outputFnGamePath, currentFnVersion);
+                outputFnGamePath, currentFnVersion.Name);
 
                 PickaxeAssetCreator.CreateMaterials(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.Materials, currentFnVersion,
                 currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
@@ -371,13 +399,12 @@ namespace UFMT.UI
                 PickaxeAssetCreator.CreateReadyAndSwingSoundCues(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.ReadySoundWaves,
                 exportPickaxe.SwingSoundWaves, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
 
-                if (currentFnVersion.UseCustomScytheEquipAnims) PickaxeAssetCreator.CreateBMeleeImpact(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, 
-                currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
+                PickaxeAssetCreator.CreateBMeleeImpact(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
 
                 PickaxeAssetCreator.CreateGabImpactCombo(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
 
                 PickaxeAssetCreator.CreateWid(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath,
-                exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, exportPickaxe.Rarity, exportPickaxe.Series, exportPickaxe.AnimType);
+                CurrentPickaxe.SmallIcon, CurrentPickaxe.LargeIcon, CurrentPickaxe.Rarity, CurrentPickaxe.Series);
 
                 PickaxeAssetCreator.CreatePid(outputFnGamePath, exportPickaxe.PID, exportPickaxe.Codename, exportPickaxe.Name, exportPickaxe.Description,
                 exportPickaxe.Rarity, exportPickaxe.Series, currentFnVersion, currentUeVersion.UassetApiEngineVer);
@@ -644,7 +671,7 @@ namespace UFMT.UI
                         {
                             existingMat.Swizzle = jsonMat.Swizzle;
 
-                            string jsonSelectedDiffuse = jsonMat.JsonSelectedDiffuse ?? jsonMat.SelectedDiffuse; // for old jsons that still contain SelectedDiffuse
+                            string jsonSelectedDiffuse = jsonMat.JsonSelectedDiffuse ?? jsonMat.SelectedDiffuse;
                             if (target.Textures.Contains(jsonSelectedDiffuse))
                             {
                                 existingMat.SelectedDiffuse = jsonSelectedDiffuse;

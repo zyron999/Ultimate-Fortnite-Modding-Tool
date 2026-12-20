@@ -37,6 +37,12 @@
                         <TextBlock Text="Pickaxes" FontSize="20" VerticalAlignment="Center"/>
                     </StackPanel>
                 </NavigationViewItem>
+                <NavigationViewItem Tag="BundlerPage" Height="100" SelectsOnInvoked="True">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <Image Source="ms-appx:///Assets/BundlerIcon.png" Width="32" Height="32"/>
+                        <TextBlock Text="Bundler" FontSize="20" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <NavigationView.Content>
