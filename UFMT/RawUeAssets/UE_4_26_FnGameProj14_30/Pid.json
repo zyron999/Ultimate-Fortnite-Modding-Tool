@@ -1,0 +1,33 @@
+{
+  "ObjectPath": "/Game/Athena/Items/Cosmetics/Pickaxes/Pickaxe_Template.Pickaxe_Template",
+  "PackagePath": "/Game/Athena/Items/Cosmetics/Pickaxes",
+  "AssetClass": "AthenaPickaxeItemDefinition",
+  "PackageName": "/Game/Athena/Items/Cosmetics/Pickaxes/Pickaxe_Template",
+  "AssetName": "Pickaxe_Template",
+  "TagAndValue": [
+    {
+      "Item1": "DisplayName",
+      "Item2": "NSLOCTEXT(\"[999F109D4AE16CF41DA00586878832A7]\", \"EF7962294412900A9114F4AC3621CB64\", \"Elite Cleat\")"
+    },
+    {
+      "Item1": "PrimaryAssetType",
+      "Item2": "AthenaPickaxe"
+    },
+    {
+      "Item1": "PrimaryAssetName",
+      "Item2": "Pickaxe_Template"
+    },
+    {
+      "Item1": "ItemType",
+      "Item2": "AthenaPickaxe"
+    },
+    {
+      "Item1": "bNeverPersisted",
+      "Item2": "False"
+    }
+  ],
+  "ChunkIDs": [
+    10
+  ],
+  "PackageTags": 262144
+}
