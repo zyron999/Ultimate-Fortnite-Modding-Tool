@@ -55,6 +55,7 @@
                 <TextBlock Text="Unreal Engine Pickaxe Import Path" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Left" Width="250"/>
                 <TextBox Text="{x:Bind Settings.UePickaxesPackagePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxWidth="700" LostFocus="ConvertToUePackagePath"/>
             </StackPanel>
+            <CheckBox Content="Snow Effect" IsChecked="{x:Bind Settings.SnowEnabled, Mode=TwoWay}"/>
         </StackPanel>
     </Grid>
 </Page>

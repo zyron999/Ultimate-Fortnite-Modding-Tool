@@ -88,6 +88,7 @@ public class SettingsData : INotifyPropertyChanged
         _ueSkinsPackagePath = AppSettings.GetValue($"UeSkinsPackagePath", "/Game/CustomSkins");
         _ueEmotesPackagePath = AppSettings.GetValue($"UeEmotesPackagePath", "/Game/CustomEmotes");
         _uePickaxesPackagePath = AppSettings.GetValue($"UePickaxesPackagePath", "/Game/CustomPickaxes");
+        _snowEnabled = bool.TryParse(AppSettings.GetValue("SnowEnabled", "true"), out bool snow) ? snow : true;
     }
 
     private Dictionary<string, string[]> UeFnVersions = new()
@@ -233,4 +234,21 @@ public class SettingsData : INotifyPropertyChanged
             }
         }
     }
+
+    private bool _snowEnabled;
+    public bool SnowEnabled
+    {
+        get => _snowEnabled;
+        set
+        {
+            if (_snowEnabled != value)
+            {
+                _snowEnabled = value;
+                AppSettings.SetValue("SnowEnabled", value.ToString());
+                OnPropertyChanged();
+                SnowChanged?.Invoke(value);
+            }
+        }
+    }
+    public static event Action<bool> SnowChanged;
 }

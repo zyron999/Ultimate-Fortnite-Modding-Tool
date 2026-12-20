@@ -2,7 +2,10 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -25,6 +28,9 @@ namespace UFMT
         const int ICON_BIG = 1;
         const int ICON_SMALL = 0;
         private System.Drawing.Icon ico;
+        private readonly DispatcherTimer _snowTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+        private readonly List<(Ellipse Flake, double Speed, double Drift, double Phase)> _flakes = [];
+        private readonly Random _rng = new();
         public MainWindow()
         {
             this.InitializeComponent();
@@ -37,6 +43,88 @@ namespace UFMT
             SetupPackagedConsole();
             ExtendsContentIntoTitleBar = true;
             this.Title = "UFMT";
+            bool snowEnabled = bool.TryParse(AppSettings.GetValue("SnowEnabled", "true"), out bool snow) ? snow : true;
+            SetSnowEnabled(snowEnabled);
+            SettingsData.SnowChanged += SetSnowEnabled;
+        }
+        private void StartSnow()
+        {
+            SnowCanvas.Loaded += (_, _) =>
+            {
+                if (_flakes.Count > 0) return;
+
+                for (int i = 0; i < 100; i++)
+                {
+                    double size = _rng.Next(2, 6);
+                    var flake = new Ellipse
+                    {
+                        Width = size,
+                        Height = size,
+                        Fill = new SolidColorBrush(Microsoft.UI.Colors.White),
+                        Opacity = _rng.NextDouble() * 0.6 + 0.25
+                    };
+                    Canvas.SetLeft(flake, _rng.NextDouble() * Math.Max(SnowCanvas.ActualWidth, 800));
+                    Canvas.SetTop(flake, _rng.NextDouble() * Math.Max(SnowCanvas.ActualHeight, 600));
+                    SnowCanvas.Children.Add(flake);
+
+                    _flakes.Add((
+                        flake,
+                        _rng.NextDouble() * 1.5 + 0.7,
+                        _rng.NextDouble() * 0.8 + 0.2,
+                        _rng.NextDouble() * Math.PI * 2
+                    ));
+                }
+
+                _snowTimer.Tick += (_, _) =>
+                {
+                    double w = SnowCanvas.ActualWidth;
+                    double h = SnowCanvas.ActualHeight;
+                    if (w <= 0 || h <= 0) return;
+
+                    for (int i = 0; i < _flakes.Count; i++)
+                    {
+                        var (flake, speed, drift, phase) = _flakes[i];
+                        double x = Canvas.GetLeft(flake) + Math.Sin(phase) * drift;
+                        double y = Canvas.GetTop(flake) + speed;
+
+                        if (y > h)
+                        {
+                            y = -10;
+                            x = _rng.NextDouble() * w;
+                        }
+
+                        Canvas.SetLeft(flake, x);
+                        Canvas.SetTop(flake, y);
+                        _flakes[i] = (flake, speed, drift, phase + 0.03);
+                    }
+                };
+
+                _snowTimer.Start();
+            };
+        }
+
+        private bool _snowInitialized;
+
+        private void SetSnowEnabled(bool enabled)
+        {
+            if (enabled)
+            {
+                SnowCanvas.Visibility = Visibility.Visible;
+                if (!_snowInitialized)
+                {
+                    _snowInitialized = true;
+                    StartSnow();
+                }
+                else
+                {
+                    _snowTimer.Start();
+                }
+            }
+            else
+            {
+                _snowTimer.Stop();
+                SnowCanvas.Visibility = Visibility.Collapsed;
+            }
         }
         private void SetupPackagedConsole()
         {
