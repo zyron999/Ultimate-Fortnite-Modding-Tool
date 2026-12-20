@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading.Tasks;
 using UFMT;
 using UFMT.FnAssets;
@@ -24,6 +25,7 @@ namespace UFMT.FnAssets
         public int WidRarityIndex = 23;
         public int BMeleeImpactScImpactPathIndex = 17;
         public int BMeleeImpactScImpactNameIndex = 36;
+        public int BMeleeImpactAnimSetIndex = 8;
         public bool ChangeScInWid = false;
         public string Name;
         public bool UseCustomScytheSwingAnims = true;
@@ -55,6 +57,14 @@ namespace UFMT.FnAssets
             DiffuseNameIndex = 160,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
+            GabImpactComboExportIndex = 1,
+            GabImpactComboMontageInfoIndexPath = 22,
+            BMeleeImpactScImpactPathIndex = 18,
+            BMeleeImpactScImpactNameIndex = 32,
+            WidSeriesIndex = 39,
+            WidRarityIndex = 29,
+            ChangeScInWid = true,
+            BMeleeImpactAnimSetIndex = 9,
             Name = "13.40"
         };
         public static FnVersion v8_51 = new()
@@ -87,6 +97,7 @@ namespace UFMT.FnAssets
             BMeleeImpactScImpactPathIndex = 20,
             BMeleeImpactScImpactNameIndex = 40,
             GabImpactComboExportIndex = 1,
+            BMeleeImpactAnimSetIndex = 3,
             ChangeScInWid = true
         };
 

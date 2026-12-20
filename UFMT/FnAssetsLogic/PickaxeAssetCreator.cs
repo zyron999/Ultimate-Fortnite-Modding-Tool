@@ -376,8 +376,8 @@ namespace UFMT.FnAssets
                 if (animationType == "Twohanded (Default)")
                 {
                     var exportDefault = (NormalExport)exportData[1];
-                    exportDefault.Data.RemoveAt(fnVersion.Name == "12.41" ? 3 : 8);
-                    exportDefault.Data.RemoveAt(fnVersion.Name == "12.41" ? 2 : 7);
+                    exportDefault.Data.RemoveAt(fnVersion.BMeleeImpactAnimSetIndex);
+                    exportDefault.Data.RemoveAt(fnVersion.BMeleeImpactAnimSetIndex-1);
                 }
 
                 asset.Write(meleeImpactUassetPath);
