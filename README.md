@@ -13,6 +13,7 @@ A modding tool for importing the latest Fortnite assets to older Fortnite builds
 - **AssetRegistry generation** — Creates the AssetRegistry.bin file so Fortnite recognizes your custom cosmetics
 - **Official Engine Support** — Compatible with standard Unreal Engine versions (no custom FnGameProj builds required). See compatible versions below.
 - **Automatic packing** — u4Pak is not required, you can find the .pak next to FortniteGame folder in `[cosmetic codename]\[Fortnite Version]\Output`
+- **Pak bundler** — Combine several UFMT paks from the same Fortnite version into a single pak, with a merged AssetRegistry
 - **Fast workflow** — Backport a custom cosmetic in under 1 minute
 
 ## Requirements
@@ -76,6 +77,15 @@ EMOTES
 5. Place your exported .wav sound/music in `[emote codename]\Source\Sound`
 6. Place your exported icons in `[emote codename]\Source\Icons\`
 
+PICKAXES
+1. Go to Pickaxes page
+2. Create a folder anywhere on your pc, that will contain your pickaxe folders
+3. Click **"Create Pickaxe Folder"** and enter your pickaxe's codename
+4. Place your exported .psk mesh in `[pickaxe codename]\Source\Meshes`
+5. Place textures and icons in `[pickaxe codename]\Source\Textures\`
+6. Place your exported .wav impact sounds in `[pickaxe codename]\Source\Sounds\Impact`, swing sounds in `[pickaxe codename]\Source\Sounds\Swing` and (optionally) ready/equip sounds in `[pickaxe codename]\Source\Sounds\Ready`
+7. Place the .json Physics Asset in `[pickaxe codename]\Source\Physics` if the pickaxe has one
+
 ### Configure & Preview
 
 SKINS
@@ -95,6 +105,12 @@ EMOTES
 5. Check the emote sound wave compression quality in FModel and set the same value in UFMT.
 6. Enter emote details: **name**, **description**, **rarity**, **series**
 
+PICKAXES
+1. Specify your pickaxe folder path in **"Current Pickaxe Path"**
+2. Check that every material has the correct textures assigned
+3. Choose the animation type (Onehanded or Twohanded)
+4. Enter pickaxe details: **name**, **description**, **PID**, **rarity**, **series**
+
 ### Export & Deploy
 
 1. Click **"Export"**
@@ -108,6 +124,18 @@ EMOTES
 
 **Note:** The export process may take a minute as Blender and UE scripts run in the background (export time varies depending on PC specs; typical systems take 15-30 seconds). Wait until the console displays "Your custom skin is ready! Check the output folder"
 
+## Bundler
+
+The Bundler tab combines several UFMT paks into one pak.
+
+1. Put the .pak files you want to combine in one folder (they must be made with UFMT for the same Fortnite version)
+2. Open the Bundler page and select that folder in **"Paks Folder"**
+3. Tick the paks you want to bundle and enter a **Bundle Name**
+4. Click **"Bundle"**. The result is saved as `Bundled\z_[name].pak` inside the folder you selected
+5. Move the bundled .pak to your Paks folder, remove the original paks it replaces, and copy a .sig file renamed to match the bundled pak
+
+The AssetRegistry of every pak is merged, so all cosmetics stay recognized by the game. If a file exists in more than one pak with different content, the version from the last pak (alphabetical order) is used and a warning is shown.
+
 ## Compatibility
 
 - **Unreal Engine:** 4.22, 4.23 Modded (FnGameProj8.51, FnGameProj9.10, FnGameProj9.41), 4.25, 4.25 Modded (FnGameProj12.41), 4.26, 4.26 Modded (FnGameProj14.30)
@@ -120,6 +148,11 @@ Join the Discord server for help and more info
   <img src="https://cdn-icons-png.flaticon.com/512/5968/5968756.png" width="28" align="middle" alt="Discord Logo">&nbsp;&nbsp;
   <a href="https://discord.gg/PtkSmyrr5">Join our Discord Server</a>
 </p>
+
+## Contributors
+> Any contributions are deeply appreciated!
+
+- **[Rogstah](https://github.com/Rogstah)** — Pak bundler system
 
 ## Credits
 - **[UAssetAPI](https://github.com/atenfyr/UAssetAPI)** — Asset handling and parsing library
