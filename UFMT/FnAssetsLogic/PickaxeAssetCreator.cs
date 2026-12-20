@@ -3,6 +3,7 @@ using Microsoft.VisualBasic;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Formats.Tar;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -31,7 +32,7 @@ namespace UFMT.FnAssets
         public static string[] OnehandedEquipNames = ["Tapas1H_equip", "Tapas1H_equip_M"];
 
         internal static void CopyFilesFromUe(string contentFolderPath, DirectoryInfo cookedPickaxeDirectory, string animationType, string outputFnGamePath, 
-        string fnVersionName)
+        FnVersion fnVersion)
         {
             if (!Path.Exists(contentFolderPath)) Directory.CreateDirectory(contentFolderPath);
             foreach (DirectoryInfo subFolder in cookedPickaxeDirectory.GetDirectories("*", SearchOption.AllDirectories))
@@ -47,21 +48,27 @@ namespace UFMT.FnAssets
 
             if (animationType == "Onehanded")
             {
-                Directory.CreateDirectory(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Equip"));
-                Directory.CreateDirectory(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Swing"));
-                foreach (string swingName in OnehandedSwingNames)
+                if (fnVersion.UseCustomScytheEquipAnims)
                 {
-                    byte[] base64Uasset = TemplateLoader.GetEmbeddedFile(fnVersionName, "CookedUeAssets.PickaxeAnimations.Onehanded.Swing", $"{swingName}.uasset");
-                    byte[] base64Uexp = TemplateLoader.GetEmbeddedFile(fnVersionName, "CookedUeAssets.PickaxeAnimations.Onehanded.Swing", $"{swingName}.uexp");
-                    File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Swing", $"{swingName}.uasset"), base64Uasset);
-                    File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Swing", $"{swingName}.uexp"), base64Uexp);
+                    Directory.CreateDirectory(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Equip"));
+                    foreach (string equipName in OnehandedEquipNames)
+                    {
+                        byte[] base64Uasset = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets.PickaxeAnimations.Onehanded.Equip", $"{equipName}.uasset");
+                        byte[] base64Uexp = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets.PickaxeAnimations.Onehanded.Equip", $"{equipName}.uexp");
+                        File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Equip", $"{equipName}.uasset"), base64Uasset);
+                        File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Equip", $"{equipName}.uexp"), base64Uexp);
+                    }
                 }
-                foreach (string equipName in OnehandedEquipNames)
+                if (fnVersion.UseCustomScytheSwingAnims)
                 {
-                    byte[] base64Uasset = TemplateLoader.GetEmbeddedFile(fnVersionName, "CookedUeAssets.PickaxeAnimations.Onehanded.Equip", $"{equipName}.uasset");
-                    byte[] base64Uexp = TemplateLoader.GetEmbeddedFile(fnVersionName, "CookedUeAssets.PickaxeAnimations.Onehanded.Equip", $"{equipName}.uexp");
-                    File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Equip", $"{equipName}.uasset"), base64Uasset);
-                    File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Equip", $"{equipName}.uexp"), base64Uexp);
+                    Directory.CreateDirectory(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Swing"));
+                    foreach (string swingName in OnehandedSwingNames)
+                    {
+                        byte[] base64Uasset = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets.PickaxeAnimations.Onehanded.Swing", $"{swingName}.uasset");
+                        byte[] base64Uexp = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets.PickaxeAnimations.Onehanded.Swing", $"{swingName}.uexp");
+                        File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Swing", $"{swingName}.uasset"), base64Uasset);
+                        File.WriteAllBytes(Path.Combine(outputFnGamePath, "Content", "Zyron", "UFMT", "PickaxeAnims", "OneHanded", "Swing", $"{swingName}.uexp"), base64Uexp);
+                    }
                 }
             }
 
@@ -335,45 +342,51 @@ namespace UFMT.FnAssets
         internal static void CreateBMeleeImpact(string outputFnGamePath, string codename, FnVersion fnVersion, EngineVersion uassetApiEngineVersion, 
         string uePickaxesPackagePath, string animationType)
         {
-            string meleeImpactPath = Path.Combine(outputFnGamePath, "Content", "Weapons", "FORT_Melee", "Blueprints", "Impact");
-            Directory.CreateDirectory(meleeImpactPath);
-            string meleeImpactName = $"B_Melee_Impact_Pickaxe_Athena_{codename}";
-            string meleeImpactUassetPath = Path.Combine(meleeImpactPath, $"{meleeImpactName}.uasset");
-            string meleeImpactUexpPath = Path.ChangeExtension(meleeImpactUassetPath, ".uexp");
-
-            byte[] meleeImpactUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "BMeleeImpact.uasset");
-            byte[] meleeImpactUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "BMeleeImpact.uexp");
-
-            File.WriteAllBytes(Path.Combine(meleeImpactUassetPath), meleeImpactUassetBase64);
-            File.WriteAllBytes(Path.Combine(meleeImpactUexpPath), meleeImpactUexpBase64);
-            Log.Success($"Created weapon actor class {meleeImpactName}");
-            Console.WriteLine($"Editing {meleeImpactName}");
-
-            var asset = new UAsset(meleeImpactUassetPath, uassetApiEngineVersion);
-            var exportData = asset.Exports;
-            exportData[0].ObjectName.Value.Value = $"B_Melee_Impact_Pickaxe_Athena_{codename}_C";
-            exportData[1].ObjectName.Value.Value = $"Default__B_Melee_Impact_Pickaxe_Athena_{codename}_C";
-
-            var importData = asset.Imports;
-
-            importData[17].ObjectName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Impact_{codename}";
-            importData[18].ObjectName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Ready_{codename}";
-            importData[19].ObjectName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Swing_{codename}";
-
-            importData[36].ObjectName.Value.Value = $"SC_Pickaxe_Impact_{codename}";
-            importData[37].ObjectName.Value.Value = $"SC_Pickaxe_Ready_{codename}";
-            importData[38].ObjectName.Value.Value = $"SC_Pickaxe_Swing_{codename}";
-
-            var export2 = (NormalExport)exportData[1];
-
-            if (animationType == "Twohanded (Default)")
+            try
             {
-                export2.Data.RemoveAt(8);
-                export2.Data.RemoveAt(7);
-            }
+                string meleeImpactPath = Path.Combine(outputFnGamePath, "Content", "Weapons", "FORT_Melee", "Blueprints", "Impact");
+                Directory.CreateDirectory(meleeImpactPath);
+                string meleeImpactName = $"B_Melee_Impact_Pickaxe_Athena_{codename}";
+                string meleeImpactUassetPath = Path.Combine(meleeImpactPath, $"{meleeImpactName}.uasset");
+                string meleeImpactUexpPath = Path.ChangeExtension(meleeImpactUassetPath, ".uexp");
 
-            asset.Write(meleeImpactUassetPath);
-            Log.Success($"Successfully edited {meleeImpactName}.uasset and {meleeImpactName}.uexp");
+                byte[] meleeImpactUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "BMeleeImpact.uasset");
+                byte[] meleeImpactUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "BMeleeImpact.uexp");
+
+                File.WriteAllBytes(Path.Combine(meleeImpactUassetPath), meleeImpactUassetBase64);
+                File.WriteAllBytes(Path.Combine(meleeImpactUexpPath), meleeImpactUexpBase64);
+                Log.Success($"Created weapon actor class {meleeImpactName}");
+                Console.WriteLine($"Editing {meleeImpactName}");
+
+                var asset = new UAsset(meleeImpactUassetPath, uassetApiEngineVersion);
+                var exportData = asset.Exports;
+                exportData[0].ObjectName.Value.Value = $"B_Melee_Impact_Pickaxe_Athena_{codename}_C";
+                exportData[1].ObjectName.Value.Value = $"Default__B_Melee_Impact_Pickaxe_Athena_{codename}_C";
+
+                var importData = asset.Imports;
+
+                importData[fnVersion.BMeleeImpactScImpactPathIndex].ObjectName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Impact_{codename}";
+                importData[fnVersion.BMeleeImpactScImpactPathIndex + 1].ObjectName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Ready_{codename}";
+                importData[fnVersion.BMeleeImpactScImpactPathIndex + 2].ObjectName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Swing_{codename}";
+
+                importData[fnVersion.BMeleeImpactScImpactNameIndex].ObjectName.Value.Value = $"SC_Pickaxe_Impact_{codename}";
+                importData[fnVersion.BMeleeImpactScImpactNameIndex + 1].ObjectName.Value.Value = $"SC_Pickaxe_Ready_{codename}";
+                importData[fnVersion.BMeleeImpactScImpactNameIndex + 2].ObjectName.Value.Value = $"SC_Pickaxe_Swing_{codename}";
+
+                if (animationType == "Twohanded (Default)")
+                {
+                    var exportDefault = (NormalExport)exportData[1];
+                    exportDefault.Data.RemoveAt(fnVersion.Name == "12.41" ? 3 : 8);
+                    exportDefault.Data.RemoveAt(fnVersion.Name == "12.41" ? 2 : 7);
+                }
+
+                asset.Write(meleeImpactUassetPath);
+                Log.Success($"Successfully edited {meleeImpactName}.uasset and {meleeImpactName}.uexp");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"An error occured while editing weapon actor class: {ex}");
+            }
         }
 
         internal static void CreateGabImpactCombo(string outputFnGamePath, string codename, FnVersion fnVersion, EngineVersion uassetApiEngineVersion,
@@ -395,15 +408,18 @@ namespace UFMT.FnAssets
 
             var asset = new UAsset(gabUassetPath, uassetApiEngineVersion);
             var exportData = asset.Exports;
-            exportData[2].ObjectName.Value.Value = $"GAB_Melee_ImpactCombo_Athena_{codename}_C";
-            exportData[3].ObjectName.Value.Value = $"Default__GAB_Melee_ImpactCombo_Athena_{codename}_C";
+            exportData[fnVersion.GabImpactComboExportIndex].ObjectName.Value.Value = $"GAB_Melee_ImpactCombo_Athena_{codename}_C";
+            exportData[fnVersion.GabImpactComboExportIndex+1].ObjectName.Value.Value = $"Default__GAB_Melee_ImpactCombo_Athena_{codename}_C";
 
             var importData = asset.Imports;
 
             if (animationType == "Onehanded") 
             {
-                importData[fnVersion.GabImpactComboMontageInfoIndexName].ObjectName.Value.Value = "Scythe1H_Combo_M";
-                importData[fnVersion.GabImpactComboMontageInfoIndexPath].ObjectName.Value.Value = "/Game/Zyron/UFMT/PickaxeAnims/OneHanded/Swing/Scythe1H_Combo_M";
+                importData[fnVersion.GabImpactComboMontageInfoIndexName].ObjectName.Value.Value = fnVersion.UseCustomScytheSwingAnims ?
+                "Scythe1H_Combo_M" : "Sythe_Pickaxe_Harvesting_Combo_CMM_M";
+                importData[fnVersion.GabImpactComboMontageInfoIndexPath].ObjectName.Value.Value = fnVersion.UseCustomScytheSwingAnims ? 
+                "/Game/Zyron/UFMT/PickaxeAnims/OneHanded/Swing/Scythe1H_Combo_M" : 
+                "/Game/Animation/Game/MainPlayer/Combat/Melee/OneHanded/sythe/Sythe_Pickaxe_Harvesting_Combo_CMM_M";
             }
 
             asset.Write(gabUassetPath);
@@ -411,7 +427,7 @@ namespace UFMT.FnAssets
         }
 
         internal static void CreateWid(string outputFnGamePath, string codename, FnVersion fnVersion, EngineVersion uassetApiEngineVersion,
-        string uePickaxesPackagePath, string smallIcon, string largeIcon, string rarity, string series)
+        string uePickaxesPackagePath, string smallIcon, string largeIcon, string rarity, string series, string animationType)
         {
             try
             {
@@ -438,6 +454,13 @@ namespace UFMT.FnAssets
                 var weaponActorClass = (SoftObjectPropertyData)export1["WeaponActorClass"];
                 weaponActorClass.Value.AssetPath.AssetName.Value.Value =
                 $"/Game/Weapons/FORT_Melee/Blueprints/Impact/B_Melee_Impact_Pickaxe_Athena_{codename}.B_Melee_Impact_Pickaxe_Athena_{codename}_C";
+                if (!fnVersion.UseCustomScytheEquipAnims) 
+                {
+                    if (animationType == "Onehanded") weaponActorClass.Value.AssetPath.AssetName.Value.Value =
+                    $"/Game/Weapons/FORT_Melee/Blueprints/Impact/B_Athena_Pickaxe_Sythe1H.B_Athena_Pickaxe_Sythe1H_C";
+                    else weaponActorClass.Value.AssetPath.AssetName.Value.Value =
+                    $"/Game/Weapons/FORT_Melee/Blueprints/B_Athena_Pickaxe_Generic.B_Athena_Pickaxe_Generic_C";
+                } 
 
                 var primaryFireAbility = (SoftObjectPropertyData)export1["PrimaryFireAbility"];
                 primaryFireAbility.Value.AssetPath.AssetName.Value.Value =
@@ -451,7 +474,26 @@ namespace UFMT.FnAssets
                 smallIconExport.Value.AssetPath.AssetName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Textures/{smallIcon}.{smallIcon}";
                 largeIconExport.Value.AssetPath.AssetName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Textures/{largeIcon}.{largeIcon}";
 
-                if (series == "None") export1.Data.RemoveAt(33);
+                if (fnVersion.ChangeScInWid)
+                {
+                    var impactSoundMap = (MapPropertyData)export1["ImpactPhysicalSurfaceSoundsMap"];
+                    foreach (var entry in impactSoundMap.Value)
+                    {
+                        ((SoftObjectPropertyData)entry.Value).Value.AssetPath.AssetName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Impact_{codename}.SC_Pickaxe_Impact_{codename}";
+                    }
+                    var reloadSoundMap = (MapPropertyData)export1["ReloadSoundsMap"];
+                    foreach (var entry in reloadSoundMap.Value)
+                    {
+                        ((SoftObjectPropertyData)entry.Value).Value.AssetPath.AssetName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Ready_{codename}.SC_Pickaxe_Ready_{codename}";
+                    }
+                    var fireSoundMap = (MapPropertyData)export1["PrimaryFireSoundMap"];
+                    foreach (var entry in fireSoundMap.Value)
+                    {
+                        ((SoftObjectPropertyData)entry.Value).Value.AssetPath.AssetName.Value.Value = $"{uePickaxesPackagePath}/{codename}/Sounds/SC_Pickaxe_Swing_{codename}.SC_Pickaxe_Swing_{codename}";
+                    }
+                }
+
+                if (series == "None") export1.Data.RemoveAt(fnVersion.WidSeriesIndex);
                 else
                 {
                     string seriesCodename = SeriesCodenames.GetValueOrDefault(series) ?? series;
@@ -464,7 +506,7 @@ namespace UFMT.FnAssets
                 var rarityExport = (EnumPropertyData)export1["Rarity"];
                 rarityExport.Value.Value.Value = $"EFortRarity::{rarity}";
 
-                if (rarity == "Uncommon") export1.Data.RemoveAt(23); //Removes the rarity property since no rarity is equal to uncommon in fn
+                if (rarity == "Uncommon") export1.Data.RemoveAt(fnVersion.WidRarityIndex); //Removes the rarity property since no rarity is equal to uncommon in fn
                 else if (rarity == "Unattainable (Impossible T7)") rarityExport.Value.Value.Value = $"EFortRarity::Unattainable";
                 if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
                 {

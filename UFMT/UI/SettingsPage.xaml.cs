@@ -88,7 +88,6 @@ public class SettingsData : INotifyPropertyChanged
         _ueSkinsPackagePath = AppSettings.GetValue($"UeSkinsPackagePath", "/Game/CustomSkins");
         _ueEmotesPackagePath = AppSettings.GetValue($"UeEmotesPackagePath", "/Game/CustomEmotes");
         _uePickaxesPackagePath = AppSettings.GetValue($"UePickaxesPackagePath", "/Game/CustomPickaxes");
-        Log.Test($"UeVersion is {UeVersion}, _ueVersion is {_ueVersion}, FnVersion is {FnVersion}, _fnVersion is {_fnVersion}");
     }
 
     private Dictionary<string, string[]> UeFnVersions = new()

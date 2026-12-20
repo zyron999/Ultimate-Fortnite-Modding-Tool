@@ -20,7 +20,15 @@ namespace UFMT.FnAssets
         public int LoopingSoundWaveAssetPtrIndex = 3;
         public int GabImpactComboMontageInfoIndexName = 0;
         public int GabImpactComboMontageInfoIndexPath = 20;
+        public int WidSeriesIndex = 33;
+        public int WidRarityIndex = 23;
+        public int BMeleeImpactScImpactPathIndex = 17;
+        public int BMeleeImpactScImpactNameIndex = 36;
+        public bool ChangeScInWid = false;
         public string Name;
+        public bool UseCustomScytheSwingAnims = true;
+        public bool UseCustomScytheEquipAnims = true;
+        public int GabImpactComboExportIndex = 2;
     };
 
     public class FnVersionsData
@@ -31,7 +39,14 @@ namespace UFMT.FnAssets
             DiffuseNameIndex = 18,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
-            Name = "14.30"
+            UseCustomScytheSwingAnims = false,
+            UseCustomScytheEquipAnims = false,
+            GabImpactComboExportIndex = 1,
+            GabImpactComboMontageInfoIndexPath = 22,
+            WidSeriesIndex = 39,
+            WidRarityIndex = 29,
+            ChangeScInWid = true,
+            Name = "14.30",
         };
         public static FnVersion v13_40 = new FnVersion()
         {
@@ -65,7 +80,14 @@ namespace UFMT.FnAssets
         public static FnVersion v12_41 = new()
         {
             ManuallySwizzleMaterials = true,
-            Name = "12.41"
+            Name = "12.41",
+            WidSeriesIndex = 41,
+            WidRarityIndex = 31,
+            GabImpactComboMontageInfoIndexPath = 22,
+            BMeleeImpactScImpactPathIndex = 20,
+            BMeleeImpactScImpactNameIndex = 40,
+            GabImpactComboExportIndex = 1,
+            ChangeScInWid = true
         };
 
         public static Dictionary<string, FnVersion> FnVersions = new() { {"14.30", v14_30 }, { "13.40", v13_40 }, { "8.51", v8_51 }, { "9.10", v9_10 },
