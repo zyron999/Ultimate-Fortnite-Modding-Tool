@@ -30,7 +30,7 @@ namespace UFMT
             this.InitializeComponent();
             IntPtr hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            string iconPath = System.IO.Path.Combine(exeDir, "Assets", "UFMT.ico");
+            string iconPath = System.IO.Path.Combine(exeDir, "Assets", "UFMT_Christmas.ico");
             ico = new System.Drawing.Icon(iconPath);
             SendMessage(hWnd, WM_SETICON, (IntPtr)ICON_BIG, ico.Handle);
             SendMessage(hWnd, WM_SETICON, (IntPtr)ICON_SMALL, ico.Handle);
