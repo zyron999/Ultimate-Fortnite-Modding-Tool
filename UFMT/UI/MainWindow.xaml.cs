@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using UFMT.UI;
@@ -31,6 +32,14 @@ namespace UFMT
         private readonly DispatcherTimer _snowTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
         private readonly List<(Ellipse Flake, double Speed, double Drift, double Phase)> _flakes = [];
         private readonly Random _rng = new();
+        private static readonly Dictionary<string, Type> PageMap = new()
+        {
+            ["SkinsPage"] = typeof(SkinsPage),
+            ["EmotesPage"] = typeof(EmotesPage),
+            ["PickaxesPage"] = typeof(PickaxesPage),
+            ["BundlerPage"] = typeof(BundlerPage),
+            ["SettingsPage"] = typeof(SettingsPage)
+        };
         public MainWindow()
         {
             this.InitializeComponent();
@@ -53,7 +62,7 @@ namespace UFMT
             {
                 if (_flakes.Count > 0) return;
 
-                for (int i = 0; i < 100; i++)
+                for (int i = 0; i < 75; i++)
                 {
                     double size = _rng.Next(2, 6);
                     var flake = new Ellipse
@@ -157,24 +166,34 @@ namespace UFMT
         }
         private void NavView_Loaded(object sender, RoutedEventArgs e)
         {
-            NavView.SelectedItem = NavView.MenuItems[0];
-            ContentFrame.Navigate(typeof(SkinsPage));
+            string savedTag = AppSettings.GetValue("LastPage", "SkinsPage");
+            if (!PageMap.TryGetValue(savedTag, out Type targetPage))
+            {
+                savedTag = "SkinsPage";
+                targetPage = typeof(SkinsPage);
+            }
+
+            var item = NavView.MenuItems
+                .OfType<NavigationViewItem>()
+                .FirstOrDefault(i => i.Tag?.ToString() == savedTag);
+
+            NavView.SelectedItem = item ?? (savedTag == "SettingsPage" ? NavView.SettingsItem : NavView.MenuItems[0]);
+            ContentFrame.Navigate(targetPage);
         }
         private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
         {
             var options = new FindNextElementOptions { SearchRoot = this.Content };
             FocusManager.TryMoveFocus(FocusNavigationDirection.Next, options);
+
             if (args.IsSettingsInvoked)
             {
+                AppSettings.SetValue("LastPage", "SettingsPage");
                 ContentFrame.Navigate(typeof(SettingsPage));
             }
-            else if (args.InvokedItemContainer != null)
+            else if (args.InvokedItemContainer?.Tag is string tag && PageMap.TryGetValue(tag, out Type targetPage))
             {
-                string tag = args.InvokedItemContainer.Tag.ToString();
-                if (tag == "SkinsPage") ContentFrame.Navigate(typeof(SkinsPage));
-                if (tag == "EmotesPage") ContentFrame.Navigate(typeof(EmotesPage));
-                if (tag == "PickaxesPage") ContentFrame.Navigate(typeof(PickaxesPage));
-                if (tag == "BundlerPage") ContentFrame.Navigate(typeof(BundlerPage));
+                AppSettings.SetValue("LastPage", tag);
+                ContentFrame.Navigate(targetPage);
             }
         }
     }
