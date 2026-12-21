@@ -11,28 +11,28 @@ namespace UFMT.Core
         internal static void Error(string message)
         {
             Console.ForegroundColor = ConsoleColor.DarkRed;
-            Console.WriteLine(message);
+            Console.WriteLine($"[ERR] {message}");
             Console.ForegroundColor = ConsoleColor.White;
         }
 
         internal static void Success(string message)
         {
             Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine(message);
+            Console.WriteLine($"[OK] {message}");
             Console.ForegroundColor = ConsoleColor.White;
         }
 
         internal static void Warning(string message)
         {
             Console.ForegroundColor = ConsoleColor.DarkYellow;
-            Console.WriteLine(message);
+            Console.WriteLine($"[WRN] {message}");
             Console.ForegroundColor = ConsoleColor.White;
         }
 
         internal static void Test(string message)
         {
             Console.ForegroundColor = ConsoleColor.Magenta;
-            Console.WriteLine(message);
+            Console.WriteLine($"[TEST] {message}");
             Console.ForegroundColor = ConsoleColor.White;
         }
     }
