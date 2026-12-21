@@ -328,7 +328,7 @@
     <Content Update="Assets\UE_4_26.py">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Update="Assets\UFMT.ico">
+    <Content Update="Assets\UFMT_Christmas.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Update="Assets\Unattainable %28Impossible T7%29_Icon.png">
@@ -374,6 +374,6 @@
 	  <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">False</PublishReadyToRun>
 	  <PublishTrimmed>False</PublishTrimmed>
 	  <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
-	  <ApplicationIcon>Assets\UFMT.ico</ApplicationIcon>
+	  <ApplicationIcon>Assets\UFMT_Christmas.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>
