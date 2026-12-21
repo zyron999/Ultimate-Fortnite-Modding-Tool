@@ -30,6 +30,9 @@ namespace UFMT.UI
         public Windows.Globalization.NumberFormatting.DecimalFormatter DotFormatter { get; } =
         new Windows.Globalization.NumberFormatting.DecimalFormatter(new[] { "en-US" }, "US");
         private EmoteData _currentEmote;
+        public static FnVersion CurrentFnVersion;
+        public static UeVersion CurrentUeVersion;
+        public static string PreviouslySelectedSeries = "None";
         public EmoteData CurrentEmote
         {
             get => _currentEmote;
@@ -45,6 +48,8 @@ namespace UFMT.UI
         public EmotesPage()
         {
             InitializeComponent();
+            CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
+            CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
 
             seriesComboBox.Items.Clear();
             var seriesOptions = AppSettings.GetValue<ObservableCollection<string>>("AvailableSeries", null);
@@ -96,9 +101,6 @@ namespace UFMT.UI
             {
             };
         }
-        public static FnVersion CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
-        public static UeVersion CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
-        public static string PreviouslySelectedSeries = "None";
 
 
         private void EmotesPathTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -509,7 +511,7 @@ namespace UFMT.UI
                 exportEmote.EID, exportEmote.Name, exportEmote.Description, exportEmote.Rarity, exportEmote.Series);
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportEmote.Codename}.pak"));
 
-                Log.Success("\nYour custom emote is ready! Check the output folder");
+                Log.Success("Your custom emote is ready! Check the output folder");
             }
             catch (Exception ex)
             {

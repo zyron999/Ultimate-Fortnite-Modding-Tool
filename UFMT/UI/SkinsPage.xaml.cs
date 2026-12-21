@@ -32,8 +32,8 @@ namespace UFMT.UI
 {
     public sealed partial class SkinsPage : Page, INotifyPropertyChanged
     {
-        public static FnVersion CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
-        public static UeVersion CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
+        public static FnVersion CurrentFnVersion;
+        public static UeVersion CurrentUeVersion;
         public string PreviouslySelectedSeries = "None";
         private CancellationTokenSource _currentSkinPathDebounce;
         private string OutputFnGamePath = string.Empty;
@@ -82,6 +82,9 @@ namespace UFMT.UI
         public SkinsPage()
         {
             InitializeComponent();
+            CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
+            CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
+
             seriesComboBox.Items.Clear();
             var seriesOptions = AppSettings.GetValue<ObservableCollection<string>>("AvailableSeries", null);
             if (seriesOptions != null)
@@ -415,7 +418,7 @@ namespace UFMT.UI
             exportSkin.Series, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath);
 
             U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportSkin.Codename}.pak"));
-            Log.Success("\nYour custom skin is ready! Check the output folder");
+            Log.Success("Your custom skin is ready! Check the output folder");
         }
 
         private void SmallIcon_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -39,8 +39,8 @@ namespace UFMT.UI
         private bool IsLoadingDropdowns = false;
         private bool _allSwizzleCheckBoxValue;
 
-        public static FnVersion CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
-        public static UeVersion CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
+        public static FnVersion CurrentFnVersion;
+        public static UeVersion CurrentUeVersion;
         public static string PreviouslySelectedSeries = "None";
         public bool AllSwizzleCheckBoxValue
         {
@@ -75,6 +75,8 @@ namespace UFMT.UI
         public PickaxesPage()
         {
             InitializeComponent();
+            CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
+            CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
 
             seriesComboBox.Items.Clear();
             var seriesOptions = AppSettings.GetValue<ObservableCollection<string>>("AvailableSeries", null);
@@ -328,7 +330,6 @@ namespace UFMT.UI
                 string physicsImporterPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", $"PhysicsImporter_{currentUeVersion.Name}.zip");
                 string cookedExportPickaxePath = Path.Combine(cookedAssetsPath, uePickaxesOsPath, exportPickaxe.Codename);
                 string OutputFnGameExportPickaxeFolder = Path.Combine(outputFnGamePath, "Content", uePickaxesOsPath, exportPickaxe.Codename);
-
                 UnrealExportPickaxeData unrealData = UnrealExportDataCollector.CollectPickaxeData(exportPickaxe, uePickaxesPackagePath, currentUeVersion.Name);
                 if (unrealData == null) return;
 
@@ -346,6 +347,7 @@ namespace UFMT.UI
                 }
 
                 await UnrealProcessRunner.CookFiles(ueProjectPath, ueExecutablePath);
+
 
                 if (!PickaxeValidator.ValidateAfterUeProcess(ueProjectPath, uePickaxesOsPath, exportPickaxe.Codename, unrealData.DiffuseTexturePaths, unrealData.MaskTexturePaths,
                 unrealData.NormalTexturePaths, unrealData.SpecularTexturePaths, unrealData.MaterialNames.ToList(), Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath),
@@ -383,7 +385,7 @@ namespace UFMT.UI
                 exportPickaxe.Rarity, exportPickaxe.Series, currentFnVersion, currentUeVersion.UassetApiEngineVer);
 
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportPickaxe.Codename}.pak"));
-                Log.Success("\nYour custom pickaxe is ready! Check the output folder");
+                Log.Success("Your custom pickaxe is ready! Check the output folder");
             }
             catch (Exception ex)
             {

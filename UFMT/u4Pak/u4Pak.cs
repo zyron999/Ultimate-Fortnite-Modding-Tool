@@ -49,7 +49,7 @@ namespace UFMT.u4Pak
                 byte[] recordBytes = WriteRecordV3(writer, archive, relativePath, compressionMethod);
                 indexEntries.Add(new IndexEntry(relativePath, recordBytes));
             }
-
+            Console.WriteLine();
             WriteIndex(writer, archive, mountPoint, indexEntries);
         }
 
