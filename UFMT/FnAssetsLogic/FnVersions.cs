@@ -28,8 +28,7 @@ namespace UFMT.FnAssets
         public int BMeleeImpactAnimSetIndex = 8;
         public bool ChangeScInWid = false;
         public string Name;
-        public bool UseCustomScytheSwingAnims = true;
-        public bool UseCustomScytheEquipAnims = true;
+        public bool UseCustomScytheAnims = true;
         public int GabImpactComboExportIndex = 2;
     };
 
@@ -41,8 +40,7 @@ namespace UFMT.FnAssets
             DiffuseNameIndex = 18,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
-            UseCustomScytheSwingAnims = false,
-            UseCustomScytheEquipAnims = false,
+            UseCustomScytheAnims = false,
             GabImpactComboExportIndex = 1,
             GabImpactComboMontageInfoIndexPath = 22,
             WidSeriesIndex = 39,
