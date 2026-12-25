@@ -18,27 +18,33 @@ namespace UFMT.Blender
         private static string PsaConvertScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_ConvertPsa.py");
         private static string ProperSkeletonBlendPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "proper_fn_skeleton.blend");
 
-        internal static async Task<bool> ConvertPskToFbx(string pskPath, string fbxFilePath)
+        // adoptSingleExistingFbx: legacy behaviour for base meshes only. When the target FBX is missing and the folder
+        // holds exactly one FBX with another name, that file is renamed to the target instead of converting the PSK.
+        // Never enable this for variant meshes: it would move an existing base or split FBX to the variant name.
+        internal static async Task<bool> ConvertPskToFbx(string pskPath, string fbxFilePath, bool adoptSingleExistingFbx = false)
         {
             string fbxFolderPath = Path.GetDirectoryName(fbxFilePath);
             Directory.CreateDirectory(fbxFolderPath);
-            string[] fbxFiles = Directory.GetFiles(fbxFolderPath, "*.fbx");
-            if (fbxFiles.Length > 1)
-            {
-                Log.Error($"More than 1 fbx files found in {fbxFolderPath}, make sure there is only 1 mesh per character part!");
-                return false;
-            }
 
-            if (File.Exists(fbxFilePath)) 
+            if (File.Exists(fbxFilePath))
             {
                 Console.WriteLine($"{Path.GetFileName(fbxFilePath)} already exists, skipping {Path.GetFileName(pskPath)} fbx conversion...");
                 return true;
-            } 
+            }
 
-            if (fbxFiles.Length == 1)
+            if (adoptSingleExistingFbx)
             {
-                File.Move(fbxFiles[0], fbxFilePath);
-                return true;
+                string[] fbxFiles = Directory.GetFiles(fbxFolderPath, "*.fbx");
+                if (fbxFiles.Length > 1)
+                {
+                    Log.Error($"More than 1 fbx files found in {fbxFolderPath}, make sure there is only 1 mesh per character part!");
+                    return false;
+                }
+                if (fbxFiles.Length == 1)
+                {
+                    File.Move(fbxFiles[0], fbxFilePath);
+                    return true;
+                }
             }
 
             Console.WriteLine($"Converting {Path.GetFileName(pskPath)} to {Path.GetFileName(fbxFilePath)}...");

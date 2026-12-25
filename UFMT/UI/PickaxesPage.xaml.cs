@@ -345,7 +345,7 @@ namespace UFMT.UI
                 if (!success) return;
 
                 exportPickaxe.FbxPath = Path.Combine(exportPickaxe.SourcePath, "Fbx", "Meshes", $"SK_{exportPickaxe.Codename}.fbx");
-                if (!await FbxConverter.ConvertPskToFbx(exportPickaxe.PskPath, exportPickaxe.FbxPath)) return;
+                if (!await FbxConverter.ConvertPskToFbx(exportPickaxe.PskPath, exportPickaxe.FbxPath, adoptSingleExistingFbx: true)) return;
                 foreach (ResolvedVariant variant in resolvedVariants)
                 {
                     if (variant.Mesh == null) continue;

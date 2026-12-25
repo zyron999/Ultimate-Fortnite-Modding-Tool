@@ -14,7 +14,7 @@ namespace UFMT.UnrealEngine
     internal static class UnrealExportDataCollector
     {
         internal static UnrealExportSkinData CollectSkinData(string smallIcon, string largeIcon, ObservableCollection<Material> materials, string texturesPath, bool manuallySwizzleMaterials, string sourcePath, 
-        string lobbyAnimationFbx, string lobbyAnimationJson, List<CharacterPart> characterParts, string skinGender, string codename, string CID, string ueSkinsPackagePath,
+        string lobbyAnimationFbx, string lobbyAnimationJson, List<CharacterPartFbx> characterPartFbxs, string skinGender, string codename, string CID, string ueSkinsPackagePath,
         List<ResolvedVariant> resolvedVariants = null)
         {
             try
@@ -65,9 +65,9 @@ namespace UFMT.UnrealEngine
                 string lobbyAnimationFbxFilePath = Path.Combine(sourcePath, "Fbx", "Lobby_Animation", $"{lobbyAnimationFbx}.fbx");
                 var unrealData = new UnrealExportSkinData()
                 {
-                    FbxPaths = characterParts.Select(cp => $"{cp.FbxPath}.fbx").ToList(),
-                    PhysicsMeshNames = characterParts.Where(cp => cp.PhysicsAssetJsonPaths.Count > 0).ToList().Select(cp => Path.GetFileNameWithoutExtension(cp.FbxPath)).ToList(),
-                    PhysicsAssetsPaths = characterParts.Select(cp => cp.PhysicsAssetJsonPaths).ToList(),
+                    FbxPaths = characterPartFbxs.Select(cp => $"{cp.FbxPath}.fbx").ToList(),
+                    PhysicsMeshNames = characterPartFbxs.Where(cp => cp.PhysicsAssetJsonPaths.Count > 0).Select(cp => cp.MeshName).ToList(),
+                    PhysicsAssetsPaths = characterPartFbxs.Select(cp => cp.PhysicsAssetJsonPaths).ToList(),
                     DiffuseTextures = diffuseTexturePaths,
                     MaskTextures = maskTexturePaths,
                     NormalTextures = normalTexturePaths,
@@ -75,15 +75,16 @@ namespace UFMT.UnrealEngine
                     IconTextures = iconTexturePaths,
                     Materials = materials.Select(mat => mat.Name).Concat(variantMaterialNames).ToList(),
                     Codename = codename,
-                    MeshNames = characterParts.Select(cp => Path.GetFileNameWithoutExtension(cp.FbxPath)).ToList(),
+                    MeshNames = characterPartFbxs.Select(cp => cp.MeshName).ToList(),
+                    MeshPartTypes = characterPartFbxs.Select(cp => cp.PartType).ToList(),
                     CID = CID,
                     LobbyAnimationFbxPath = Path.Exists(lobbyAnimationFbxFilePath) ? lobbyAnimationFbxFilePath : string.Empty,
                     RetargetSource = skinGender == "Male" ? "MPR_SK_M_MALE_Base_Skeleton" : "SK_M_Female_Base_Skeleton",
                     LobbyAnimationJsonPath = string.IsNullOrEmpty(lobbyAnimationJson) ? string.Empty :
                     Path.Combine(sourcePath, "Lobby_Animation", $"{lobbyAnimationJson}.json"),
-                    HeadMeshName = Path.GetFileNameWithoutExtension(characterParts.FirstOrDefault(cp => cp.Type == "Head").FbxPath),
-                    HatMeshName = Path.GetFileNameWithoutExtension(characterParts.FirstOrDefault(cp => cp.Type == "Hat")?.FbxPath),
-                    CharmMeshName = Path.GetFileNameWithoutExtension(characterParts.FirstOrDefault(cp => cp.Type == "Charm")?.FbxPath),
+                    HeadMeshName = characterPartFbxs.FirstOrDefault(cp => cp.PartType == "Head")?.MeshName,
+                    HatMeshName = characterPartFbxs.FirstOrDefault(cp => cp.PartType == "Hat")?.MeshName,
+                    CharmMeshName = characterPartFbxs.FirstOrDefault(cp => cp.PartType == "Charm")?.MeshName,
                     CurrentFnVersion = App.Settings.FnVersion,
                     UeSkinsPackagePath = ueSkinsPackagePath
                 };

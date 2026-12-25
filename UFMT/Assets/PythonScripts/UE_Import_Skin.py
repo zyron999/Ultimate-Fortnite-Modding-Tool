@@ -31,6 +31,7 @@ retarget_source = data.get("RetargetSource")
 head_mesh_name = data.get("HeadMeshName")
 hat_mesh_name = data.get("HatMeshName")
 charm_mesh_name = data.get("CharmMeshName")
+mesh_part_types         = data.get("MeshPartTypes") or []
 variant_mesh_fbx_paths = data.get("VariantMeshFbxPaths") or []
 variant_mesh_names     = data.get("VariantMeshNames") or []
 variant_mesh_part_types = data.get("VariantMeshPartTypes") or []
@@ -56,6 +57,10 @@ delete_directory_if_exists(mi_destination_path)
 
 
 def import_fbx(fbx_path, asset_name, use_base_head = False, use_hat_skeleton = False, use_charm_skeleton = False):
+    if not fbx_path or not os.path.exists(fbx_path):
+        unreal.log_error("FAILED - FBX file not found for mesh '{}': '{}'".format(asset_name, fbx_path))
+        return False
+
     skel_data = unreal.FbxSkeletalMeshImportData()
     skel_data.set_editor_property("import_content_type", unreal.FBXImportContentType.FBXICT_ALL)
     skel_data.set_editor_property("import_translation",  unreal.Vector(0.0, 0.0, 0.0))
@@ -114,8 +119,10 @@ def import_fbx(fbx_path, asset_name, use_base_head = False, use_hat_skeleton = F
     if task.imported_object_paths:
         for path in task.imported_object_paths:
             unreal.log("SUCCESS => {}".format(path))
-    else:
-        unreal.log_error("FAILED — no assets imported.")
+        return True
+
+    unreal.log_error("FAILED - no assets imported from FBX '{}' for mesh '{}'".format(fbx_path, asset_name))
+    return False
 
 
 def create_material_instance(mi_name):
@@ -380,16 +387,47 @@ if lobby_animation_fbx_path != "":
         anim_sequence_path = "{}/{}_Lobby_Animation".format("{}/{}/Animations".format(ue_skins_package_path, code_name), code_name)
         run_animation_importer(anim_sequence_path, lobby_animation_json_path)
 
+# Character part type of each base mesh: the C# side sends MeshPartTypes; older JSON only has the special names.
+def get_mesh_part_type(index, mesh_name):
+    if index < len(mesh_part_types) and mesh_part_types[index]:
+        return mesh_part_types[index]
+    if mesh_name == head_mesh_name:
+        return "Head"
+    if mesh_name == charm_mesh_name:
+        return "Charm"
+    if mesh_name == hat_mesh_name:
+        return "Hat"
+    return ""
+
+failed_imports = []
+
+def record_failed_import(mesh_name, fbx_path):
+    failed_imports.append("{} <- {}".format(mesh_name, fbx_path))
+
 for i in range(len(fbx_paths)):
+    mesh_name = asset_names[i]
+    part_type = get_mesh_part_type(i, mesh_name)
     physics_assets = []
-    if asset_names[i] in physics_mesh_names:
+    if mesh_name in physics_mesh_names:
         for physics_asset_path in physics_asset_paths[i]:
-            physics_asset = run_physics_importer(asset_names[i], physics_asset_path)
+            physics_asset = run_physics_importer(mesh_name, physics_asset_path)
             physics_assets.append(physics_asset)
-            
-    if (asset_names[i] == head_mesh_name):
-        import_fbx(fbx_paths[i], asset_names[i], True)
-        mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, asset_names[i]))
+
+    if not import_fbx(fbx_paths[i], mesh_name,
+                      use_base_head=(part_type == "Head"),
+                      use_hat_skeleton=(part_type == "Hat"),
+                      use_charm_skeleton=(part_type == "Charm")):
+        record_failed_import(mesh_name, fbx_paths[i])
+        continue
+
+    mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, mesh_name))
+    if not mesh:
+        unreal.log_error("FAILED - FBX '{}' was imported, but mesh '{}/{}' cannot be loaded. Skipping AnimBP, materials and LODs."
+                         .format(fbx_paths[i], fbx_destination_path, mesh_name))
+        record_failed_import(mesh_name, fbx_paths[i])
+        continue
+
+    if part_type == "Head":
         anim_bp_path = "/Game/Base/Head/Skeleton/Base_Head_AnimBP.Base_Head_AnimBP_C"
         if (fn_version == "9.41"):
             anim_bp_path = "/Game/Modding/Base_Head/Base_Head_Modding_AnimBP.Base_Head_Modding_AnimBP_C"
@@ -398,43 +436,49 @@ for i in range(len(fbx_paths)):
             unreal.load_class(None, anim_bp_path)
         )
 
-    elif (asset_names[i] == charm_mesh_name):
-        import_fbx(fbx_paths[i], asset_names[i], False, False, True)
-        mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, asset_names[i]))
-        anim_bp_path = "/Game/Accessories/FORT_Tails/Common/Fortnite_Base_Tail_AnimBP.Fortnite_Base_Tail_AnimBP_C"
+    elif part_type == "Charm":
         mesh.set_editor_property(
             "post_process_anim_blueprint",
-            unreal.load_class(None, anim_bp_path)
+            unreal.load_class(None, "/Game/Accessories/FORT_Tails/Common/Fortnite_Base_Tail_AnimBP.Fortnite_Base_Tail_AnimBP_C")
         )
 
-    elif (asset_names[i] == hat_mesh_name):
-        import_fbx(fbx_paths[i], asset_names[i], False, True)
-        mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, asset_names[i]))
+    elif part_type == "Hat":
+        pass
 
     else:
-        import_fbx(fbx_paths[i], asset_names[i])
-        anim_bp = create_anim_blueprint("{}_AnimBP".format(asset_names[i]), "{}_Skeleton".format(asset_names[i]))
-        unreal.PhysicsImporter.build_anim_graph(anim_bp, physics_assets)
-        unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
-        mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, asset_names[i]))
-        mesh.set_editor_property(
-            "post_process_anim_blueprint",
-            unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, asset_names[i]))
-        )
+        anim_bp = create_anim_blueprint("{}_AnimBP".format(mesh_name), "{}_Skeleton".format(mesh_name))
+        if anim_bp:
+            unreal.PhysicsImporter.build_anim_graph(anim_bp, physics_assets)
+            unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
+            mesh.set_editor_property(
+                "post_process_anim_blueprint",
+                unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, mesh_name))
+            )
+        else:
+            unreal.log_error("FAILED - AnimBP for mesh '{}' was not created (FBX '{}'). The mesh is imported without a post process AnimBP."
+                             .format(mesh_name, fbx_paths[i]))
 
-    apply_materials_to_mesh(asset_names[i])
-    apply_lod_settings(asset_names[i])
+    apply_materials_to_mesh(mesh_name)
+    apply_lod_settings(mesh_name)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
 
 # Mesh-Style variants: import each variant mesh like the base mesh of the same character part type.
 for i in range(len(variant_mesh_fbx_paths)):
     variant_mesh_name = variant_mesh_names[i]
-    variant_part_type = variant_mesh_part_types[i]
-    import_fbx(variant_mesh_fbx_paths[i], variant_mesh_name,
-               use_base_head=(variant_part_type == "Head"),
-               use_hat_skeleton=(variant_part_type == "Hat"),
-               use_charm_skeleton=(variant_part_type == "Charm"))
+    variant_part_type = variant_mesh_part_types[i] if i < len(variant_mesh_part_types) else ""
+    if not import_fbx(variant_mesh_fbx_paths[i], variant_mesh_name,
+                      use_base_head=(variant_part_type == "Head"),
+                      use_hat_skeleton=(variant_part_type == "Hat"),
+                      use_charm_skeleton=(variant_part_type == "Charm")):
+        record_failed_import(variant_mesh_name, variant_mesh_fbx_paths[i])
+        continue
+
     mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, variant_mesh_name))
+    if not mesh:
+        unreal.log_error("FAILED - variant FBX '{}' was imported, but mesh '{}/{}' cannot be loaded. Skipping AnimBP, materials and LODs."
+                         .format(variant_mesh_fbx_paths[i], fbx_destination_path, variant_mesh_name))
+        record_failed_import(variant_mesh_name, variant_mesh_fbx_paths[i])
+        continue
 
     if variant_part_type == "Head":
         anim_bp_path = "/Game/Base/Head/Skeleton/Base_Head_AnimBP.Base_Head_AnimBP_C"
@@ -456,16 +500,25 @@ for i in range(len(variant_mesh_fbx_paths)):
 
     else:
         anim_bp = create_anim_blueprint("{}_AnimBP".format(variant_mesh_name), "{}_Skeleton".format(variant_mesh_name))
-        unreal.PhysicsImporter.build_anim_graph(anim_bp, [])
-        unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
-        mesh.set_editor_property(
-            "post_process_anim_blueprint",
-            unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, variant_mesh_name))
-        )
+        if anim_bp:
+            unreal.PhysicsImporter.build_anim_graph(anim_bp, [])
+            unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
+            mesh.set_editor_property(
+                "post_process_anim_blueprint",
+                unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, variant_mesh_name))
+            )
+        else:
+            unreal.log_error("FAILED - AnimBP for variant mesh '{}' was not created (FBX '{}'). The mesh is imported without a post process AnimBP."
+                             .format(variant_mesh_name, variant_mesh_fbx_paths[i]))
 
     apply_materials_to_mesh(variant_mesh_name)
     apply_lod_settings(variant_mesh_name)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+
+if failed_imports:
+    unreal.log_error("UFMT import finished with {} failed FBX import(s): {}".format(len(failed_imports), "; ".join(failed_imports)))
+else:
+    unreal.log("UFMT import: all FBX imports succeeded.")
 
 for i in range(len(diffuse_textures)):
     import_texture(diffuse_textures[i], "diffuse")

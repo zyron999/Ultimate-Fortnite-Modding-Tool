@@ -123,6 +123,7 @@ namespace UFMT.FnAssets
             }
 
             HashSet<string> variantNames = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, HashSet<int>> usedVariantSlots = new(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < variants.Count; i++)
             {
                 CosmeticVariant variant = variants[i];
@@ -210,9 +211,19 @@ namespace UFMT.FnAssets
                             error = $"Variant \"{name}\": variant mesh file \"{pskPath}\" does not exist. Put the .psk file into Source\\VariantMeshes\\{partType} for this part type.";
                             return false;
                         }
-                        meshName = $"{codename}_{partType}_V{variantNumber}";
-                        characterPartName = $"CP_{partType}_{codename}_V{variantNumber}";
-                        fbxPath = Path.Combine(sourcePath, "Fbx", partType, meshName);
+                        // Same {codename}_{partType}_V{n}.fbx naming as before, but skip numbers that exporter split base
+                        // files already use in Source\Fbx\<PartType> (e.g. _V1, _V2), so variant FBXs never collide with them.
+                        string fbxFolder = Path.Combine(sourcePath, "Fbx", partType);
+                        if (!usedVariantSlots.TryGetValue(partType, out HashSet<int> partSlots))
+                        {
+                            partSlots = new HashSet<int>();
+                            usedVariantSlots[partType] = partSlots;
+                        }
+                        int variantSlot = SkinFbxResolver.AllocateVariantSlot(fbxFolder, codename, partType, variantNumber, partSlots);
+                        partSlots.Add(variantSlot);
+                        meshName = $"{codename}_{partType}_V{variantSlot}";
+                        characterPartName = $"CP_{partType}_{codename}_V{variantSlot}";
+                        fbxPath = Path.Combine(fbxFolder, meshName);
                     }
                     else
                     {

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SkinFbxTests</AssemblyName>
+    <RootNamespace>SkinFbxTests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Stubs.cs" />
+    <Compile Include="..\..\UFMT\FnAssetsLogic\SkinFbxResolver.cs" Link="SkinFbxResolver.cs" />
+    <Compile Include="..\..\UFMT\FnAssetsLogic\VariantAssetCreator.cs" Link="VariantAssetCreator.cs" />
+    <Compile Include="..\..\UFMT\FnAssetsLogic\FnVersions.cs" Link="FnVersions.cs" />
+    <Compile Include="..\..\UFMT\UI\CosmeticVariant.cs" Link="CosmeticVariant.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\UAssetAPI\UAssetAPI\UAssetAPI.csproj" />
+  </ItemGroup>
+</Project>

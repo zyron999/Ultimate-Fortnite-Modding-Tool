@@ -357,14 +357,42 @@ namespace UFMT.UI
             bool hasVariants = resolvedVariants.Count > 0;
             List<string> variantMeshNames = resolvedVariants.Where(v => v.Mesh != null).Select(v => v.Mesh.MeshName).ToList();
 
+            List<CharacterPartFbx> characterPartFbxs = new();
             foreach (CharacterPart cp in exportSkin.CharacterParts)
             {
-                cp.FbxPath = Path.Combine(exportSkin.SourcePath, "Fbx", cp.Type, $"{exportSkin.Codename}_{cp.Type}");
-                if (!await FbxConverter.ConvertPskToFbx(cp.PskPath, $"{cp.FbxPath}.fbx")) return;
+                string fbxFolder = Path.Combine(exportSkin.SourcePath, "Fbx", cp.Type);
+                // Prefer the exact {codename}_{partType}.fbx. If it is missing, accept exporter split FBXs
+                // ({codename}_{partType}_V1.fbx, _V2.fbx, ...) and import every split piece.
+                List<CharacterPartFbx> partFbxs = SkinFbxResolver.ResolveBasePartFbx(fbxFolder, exportSkin.Codename, cp.Type);
+                if (partFbxs.Count == 0)
+                {
+                    cp.FbxPath = Path.Combine(fbxFolder, $"{exportSkin.Codename}_{cp.Type}");
+                    if (!await FbxConverter.ConvertPskToFbx(cp.PskPath, $"{cp.FbxPath}.fbx", adoptSingleExistingFbx: true)) return;
+                    partFbxs.Add(new CharacterPartFbx
+                    {
+                        PartType = cp.Type,
+                        MeshName = $"{exportSkin.Codename}_{cp.Type}",
+                        FbxPath = cp.FbxPath,
+                        IsPrimary = true
+                    });
+                }
+                else
+                {
+                    cp.FbxPath = partFbxs[0].FbxPath;
+                    if (partFbxs.Count > 1)
+                        Log.Success($"Using {partFbxs.Count} split {cp.Type} FBX files: {string.Join(", ", partFbxs.Select(f => Path.GetFileName($"{f.FbxPath}.fbx")))}");
+                    else if (partFbxs[0].SplitNumber > 0)
+                        Log.Success($"Using split {cp.Type} FBX {Path.GetFileName($"{partFbxs[0].FbxPath}.fbx")} as {partFbxs[0].MeshName}");
+                }
+                partFbxs[0].PhysicsAssetJsonPaths = new List<string>(cp.PhysicsAssetJsonPaths ?? new List<string>());
                 if (cp.Type == "Head")
                 {
-                    if (!await ShapeKeyCombiner.CombineShapeKeys($"{cp.FbxPath}.fbx")) return;
+                    foreach (CharacterPartFbx headFbx in partFbxs)
+                    {
+                        if (!await ShapeKeyCombiner.CombineShapeKeys($"{headFbx.FbxPath}.fbx")) return;
+                    }
                 }
+                characterPartFbxs.AddRange(partFbxs);
             }
             foreach (ResolvedVariant variant in resolvedVariants)
             {
@@ -406,7 +434,7 @@ namespace UFMT.UI
             ueVer.BaseHeadFileNames, pluginPath, physicsImporterPath)) return;
             
             UnrealExportSkinData unrealData = UnrealExportDataCollector.CollectSkinData(exportSkin.SmallIcon, exportSkin.LargeIcon, exportSkin.Materials, exportSkin.TexturesPath,
-            fnVer.ManuallySwizzleMaterials, exportSkin.SourcePath, exportSkin.LobbyAnimationFbx, exportSkin.LobbyAnimationJson, exportSkin.CharacterParts,
+            fnVer.ManuallySwizzleMaterials, exportSkin.SourcePath, exportSkin.LobbyAnimationFbx, exportSkin.LobbyAnimationJson, characterPartFbxs,
             exportSkin.Gender, exportSkin.Codename, exportSkin.CID, ueSkinsPackagePath, resolvedVariants);
             if (unrealData == null) return;
             string jsonString = JsonSerializer.Serialize(unrealData, AppJsonContext.Default.UnrealExportSkinData);
@@ -431,8 +459,8 @@ namespace UFMT.UI
             }
 
             ueVer.FixRequiredFiles([Path.Combine
-            (cookedCodenamePath, "Animations", $"{exportSkin.Codename}_Lobby_Animation.uasset")], exportSkin.CharacterParts.Select
-            (cp => Path.Combine(cookedCodenamePath, "Meshes", $"{Path.GetFileNameWithoutExtension(cp.FbxPath)}.uasset"))
+            (cookedCodenamePath, "Animations", $"{exportSkin.Codename}_Lobby_Animation.uasset")], unrealData.MeshNames.Select
+            (name => Path.Combine(cookedCodenamePath, "Meshes", $"{name}.uasset"))
             .Concat(variantMeshNames.Select(name => Path.Combine(cookedCodenamePath, "Meshes", $"{name}.uasset"))).ToArray());
 
             AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, ueVer.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath,

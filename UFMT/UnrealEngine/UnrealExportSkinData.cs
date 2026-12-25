@@ -29,6 +29,9 @@ namespace UFMT.UnrealEngine
         public string CharmMeshName { get; set; }
         public string CurrentFnVersion { get; set; }
         public string UeSkinsPackagePath { get; set; }
+        // Character part type of each entry in MeshNames (Body, Head, Faceacc, Hat, Charm), in the same order.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> MeshPartTypes { get; set; }
         // Only set when a Mesh-Style variant is exported, so the import data without variant meshes stays unchanged.
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<string> VariantMeshFbxPaths { get; set; }
