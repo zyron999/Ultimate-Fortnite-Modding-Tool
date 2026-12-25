@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading.Tasks;
 using UAssetAPI;
 using UFMT.Core;
-using UFMT.FnAssets;
+using UFMT.FnAssetsLogic;
 using UFMT.UI;
 
 namespace UFMT.Blender

@@ -18,7 +18,7 @@ using UFMT.UI;
 using UFMT.UnrealEngine;
 using WinRT.Interop;
 
-namespace UFMT.FnAssets
+namespace UFMT.FnAssetsLogic
 {
     internal static class EmoteAssetCreator
     {

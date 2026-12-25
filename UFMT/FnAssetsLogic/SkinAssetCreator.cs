@@ -15,7 +15,7 @@ using UAssetAPI.UnrealTypes;
 using UFMT.Core;
 using UFMT.UI;
 
-namespace UFMT.FnAssets
+namespace UFMT.FnAssetsLogic
 {
     internal static class SkinAssetCreator
     {

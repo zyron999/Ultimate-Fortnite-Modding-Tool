@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using UFMT.Core;
-using UFMT.FnAssets;
+using UFMT.FnAssetsLogic;
 using Windows.ApplicationModel.Store;
 
 namespace UFMT.FnAssetsLogic

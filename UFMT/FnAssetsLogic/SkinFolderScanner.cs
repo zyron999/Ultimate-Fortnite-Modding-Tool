@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UFMT.Core;
-using UFMT.FnAssets;
+using UFMT.FnAssetsLogic;
 using Windows.ApplicationModel.Store;
 
 namespace UFMT.FnAssetsLogic

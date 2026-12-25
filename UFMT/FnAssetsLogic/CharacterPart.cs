@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace UFMT.FnAssets
+namespace UFMT.FnAssetsLogic
 {
     public class CharacterPart
     {

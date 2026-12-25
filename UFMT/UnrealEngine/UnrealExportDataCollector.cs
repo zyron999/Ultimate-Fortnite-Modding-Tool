@@ -4,7 +4,7 @@ using System.Linq;
 using System.IO;
 using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
-using UFMT.FnAssets;
+using UFMT.FnAssetsLogic;
 using UFMT.UI;
 using Microsoft.UI.Composition;
 using UFMT.Core;

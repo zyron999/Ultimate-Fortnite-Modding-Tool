@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using UFMT;
 using UFMT.Blender;
 using UFMT.Core;
-using UFMT.FnAssets;
+using UFMT.FnAssetsLogic;
 
 namespace UFMT.Blender
 {

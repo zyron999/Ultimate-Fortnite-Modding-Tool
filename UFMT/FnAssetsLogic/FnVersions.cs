@@ -6,9 +6,9 @@ using System.Text;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Tasks;
 using UFMT;
-using UFMT.FnAssets;
+using UFMT.FnAssetsLogic;
 
-namespace UFMT.FnAssets
+namespace UFMT.FnAssetsLogic
 {
     public record class FnVersion
     {
@@ -19,17 +19,9 @@ namespace UFMT.FnAssets
         public int HidPathIndex = 4;
         public int IntroSoundWaveAssetPtrIndex = 4;
         public int LoopingSoundWaveAssetPtrIndex = 3;
-        public int GabImpactComboMontageInfoIndexName = 0;
-        public int GabImpactComboMontageInfoIndexPath = 20;
-        public int WidSeriesIndex = 33;
-        public int WidRarityIndex = 23;
-        public int BMeleeImpactScImpactPathIndex = 17;
-        public int BMeleeImpactScImpactNameIndex = 36;
-        public int BMeleeImpactAnimSetIndex = 8;
         public bool ChangeScInWid = false;
         public string Name;
         public bool UseCustomScytheAnims = true;
-        public int GabImpactComboExportIndex = 2;
     };
 
     public class FnVersionsData
@@ -41,10 +33,6 @@ namespace UFMT.FnAssets
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
             UseCustomScytheAnims = false,
-            GabImpactComboExportIndex = 1,
-            GabImpactComboMontageInfoIndexPath = 22,
-            WidSeriesIndex = 39,
-            WidRarityIndex = 29,
             ChangeScInWid = true,
             Name = "14.30",
         };
@@ -55,14 +43,6 @@ namespace UFMT.FnAssets
             DiffuseNameIndex = 160,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
-            GabImpactComboExportIndex = 1,
-            GabImpactComboMontageInfoIndexPath = 22,
-            BMeleeImpactScImpactPathIndex = 18,
-            BMeleeImpactScImpactNameIndex = 32,
-            WidSeriesIndex = 39,
-            WidRarityIndex = 29,
-            ChangeScInWid = true,
-            BMeleeImpactAnimSetIndex = 9,
             Name = "13.40"
         };
         public static FnVersion v8_51 = new()
@@ -83,19 +63,11 @@ namespace UFMT.FnAssets
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
             Name = "9.41",
-            GabImpactComboMontageInfoIndexPath = 26
         };
         public static FnVersion v12_41 = new()
         {
             ManuallySwizzleMaterials = true,
             Name = "12.41",
-            WidSeriesIndex = 41,
-            WidRarityIndex = 31,
-            GabImpactComboMontageInfoIndexPath = 22,
-            BMeleeImpactScImpactPathIndex = 20,
-            BMeleeImpactScImpactNameIndex = 40,
-            GabImpactComboExportIndex = 1,
-            BMeleeImpactAnimSetIndex = 3,
             ChangeScInWid = true
         };
 

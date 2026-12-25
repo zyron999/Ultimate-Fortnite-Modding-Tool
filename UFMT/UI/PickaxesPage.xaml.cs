@@ -17,7 +17,6 @@ using System.Threading.Tasks;
 using UFMT.AssetRegistry;
 using UFMT.Blender;
 using UFMT.Core;
-using UFMT.FnAssets;
 using UFMT.FnAssetsLogic;
 using UFMT.MaterialTextureAssignment;
 using UFMT.u4Pak;
@@ -359,30 +358,15 @@ namespace UFMT.UI
 
                 currentUeVersion.FixRequiredFiles([], [Path.Combine(cookedExportPickaxePath, "Meshes", $"{Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath)}.uasset")]);
 
-                AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, currentUeVersion.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath, uePickaxesPackagePath, 
+                AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, currentUeVersion.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath, uePickaxesPackagePath,
                 exportPickaxe.Path);
-                PickaxeAssetCreator.CopyFilesFromUe(OutputFnGameExportPickaxeFolder, new DirectoryInfo(cookedExportPickaxePath), exportPickaxe.AnimType, 
-                outputFnGamePath, currentFnVersion);
 
-                PickaxeAssetCreator.CreateMaterials(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.Materials, currentFnVersion,
-                currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
+                PickaxeAssetCreator assetCreator = new PickaxeAssetCreator(exportPickaxe.Codename, exportPickaxe.Rarity, exportPickaxe.Series, exportPickaxe.Name,
+                exportPickaxe.Description, exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, exportPickaxe.PID, exportPickaxe.Materials,
+                Path.Combine(outputFnGamePath, "Content"), cookedExportPickaxePath, uePickaxesPackagePath, uePickaxesOsPath, exportPickaxe.AnimType, currentFnVersion,
+                currentUeVersion, exportPickaxe.ImpactSoundWaves, exportPickaxe.ReadySoundWaves, exportPickaxe.SwingSoundWaves);
 
-                PickaxeAssetCreator.CreateImpactSoundCue(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.ImpactSoundWaves, currentFnVersion,
-                currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
-
-                PickaxeAssetCreator.CreateReadyAndSwingSoundCues(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.ReadySoundWaves,
-                exportPickaxe.SwingSoundWaves, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
-
-                if (currentFnVersion.UseCustomScytheAnims) PickaxeAssetCreator.CreateBMeleeImpact(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, 
-                currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
-
-                PickaxeAssetCreator.CreateGabImpactCombo(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath, exportPickaxe.AnimType);
-
-                PickaxeAssetCreator.CreateWid(outputFnGamePath, exportPickaxe.Codename, currentFnVersion, currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath,
-                exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, exportPickaxe.Rarity, exportPickaxe.Series, exportPickaxe.AnimType);
-
-                PickaxeAssetCreator.CreatePid(outputFnGamePath, exportPickaxe.PID, exportPickaxe.Codename, exportPickaxe.Name, exportPickaxe.Description,
-                exportPickaxe.Rarity, exportPickaxe.Series, currentFnVersion, currentUeVersion.UassetApiEngineVer);
+                assetCreator.CreateRequiredAssets();
 
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportPickaxe.Codename}.pak"));
                 Log.Success("Your custom pickaxe is ready! Check the output folder");

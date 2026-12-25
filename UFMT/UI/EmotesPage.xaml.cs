@@ -14,7 +14,6 @@ using System.Threading.Tasks;
 using UFMT.AssetRegistry;
 using UFMT.Blender;
 using UFMT.Core;
-using UFMT.FnAssets;
 using UFMT.FnAssetsLogic;
 using UFMT.MaterialTextureAssignment;
 using UFMT.u4Pak;
