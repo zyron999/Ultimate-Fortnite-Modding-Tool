@@ -14,6 +14,7 @@ A modding tool for importing the latest Fortnite assets to older Fortnite builds
 - **Official Engine Support** — Compatible with standard Unreal Engine versions (no custom FnGameProj builds required). See compatible versions below.
 - **Automatic packing** — u4Pak is not required, you can find the .pak next to FortniteGame folder in `[cosmetic codename]\[Fortnite Version]\Output`
 - **Pak bundler** — Combine several UFMT paks from the same Fortnite version into a single pak, with a merged AssetRegistry
+- **Skin & Pickaxe Variants (Styles)** — Add optional locker styles to custom skins and pickaxes that either swap the material textures (Diffuse, Mask, Normal, Specular) per material or swap the mesh itself (new character part for skins, swapped skeletal mesh for pickaxes), with optional per-style small and large icons
 - **Fast workflow** — Backport a custom cosmetic in under 1 minute
 
 ## Requirements
@@ -68,6 +69,7 @@ SKINS
 5. Place your exported .psa lobby pose in `[skin codename]\Source\Lobby_Animation` (if your skin has one) and .json if the pose has custom facial animations
 6. Place textures and icons in `[skin codename]\Source\Textures\`
 7. Place .json Physics Assets in `[skin codename]\Source\Physics\[mesh character part type]`
+8. Optional: for Mesh-Style variants, place variant meshes in `[skin codename]\Source\VariantMeshes\[mesh character part type]` (see [Variants (Styles)](#variants-styles))
 
 EMOTES
 1. Go to Emotes page
@@ -85,6 +87,7 @@ PICKAXES
 5. Place textures and icons in `[pickaxe codename]\Source\Textures\`
 6. Place your exported .wav impact sounds in `[pickaxe codename]\Source\Sounds\Impact`, swing sounds in `[pickaxe codename]\Source\Sounds\Swing` and (optionally) ready/equip sounds in `[pickaxe codename]\Source\Sounds\Ready`
 7. Place the .json Physics Asset in `[pickaxe codename]\Source\Physics` if the pickaxe has one
+8. Optional: for Mesh-Style variants, place variant meshes in `[pickaxe codename]\Source\VariantMeshes` (see [Variants (Styles)](#variants-styles))
 
 ### Configure & Preview
 
@@ -104,6 +107,7 @@ EMOTES
 4. Check emote animation montages in FModel if they have a different frame position for loop section (e.g "Jabba's Switchway" uses 2,5684574 instead of 0)
 5. Check the emote sound wave compression quality in FModel and set the same value in UFMT.
 6. Enter emote details: **name**, **description**, **rarity**, **series**
+7. Optional: enable **Walking Emote** to set the walking flag (`bMovingEmote`) on the emote item definition, so the player moves while the emote plays (saved as `WalkingEmote` in `<codename>_Settings.json`)
 
 PICKAXES
 1. Specify your pickaxe folder path in **"Current Pickaxe Path"**
@@ -123,6 +127,30 @@ PICKAXES
 4. Move the .pak to your Fortnite build Paks folder (`[Path To Your Fortnite Build]\FortniteGame\Content\Paks`), copy any .sig file from that folder and rename it the same as your custom .pak, then launch the game!
 
 **Note:** The export process may take a minute as Blender and UE scripts run in the background (export time varies depending on PC specs; typical systems take 15-30 seconds). Wait until the console displays "Your custom skin is ready! Check the output folder"
+
+## Variants (Styles)
+
+Skins and pickaxes can have optional locker styles. Each variant starts with a **Style Type** choice at the top:
+
+- **Material-Style** swaps material textures (Diffuse, Mask, Normal, Specular) per material.
+- **Mesh-Style** swaps the mesh: skins get a new character part with the variant mesh, pickaxes get their skeletal mesh swapped.
+
+The base look always stays available as the default style. Variants saved without a style type load as Material-Style, so older settings files keep working.
+
+1. Load a skin or a pickaxe and scroll to the **Variants** section
+2. Click **Add variant**, choose the **Style Type** (Material-Style or Mesh-Style) and enter a style name
+3. Material-Style: choose the textures for each material (Diffuse, Mask, Normal, Specular). A material is only changed when at least one of its textures differs from the base material; every Material-Style variant must change at least one material.
+4. Mesh-Style: put the variant mesh as `.psk` into `Source\VariantMeshes` and select it under **Variant Mesh**:
+   - Skins: `Source\VariantMeshes\<PartType>\<name>.psk` with PartType `Body`, `Head`, `Faceacc`, `Hat` or `Charm` (same part types as `Source\Meshes`). The style swaps the character part of that type with the new mesh.
+   - Pickaxes: `Source\VariantMeshes\<name>.psk`. The style swaps the pickaxe mesh.
+   - Variant meshes are imported and cooked like the base mesh and use the material slot names of the base materials (and the same skeleton rules: Head/Hat/Charm use the base skeletons, pickaxes use the base melee skeleton or their own skeleton when the pickaxe has physics).
+5. Optionally choose a **Small Icon** and a **Large Icon** for the style
+6. Repeat for more styles, then click **Export**
+
+Notes:
+- Style names must be unique, and the selected icons, textures and variant meshes must exist in `Source`.
+- Variants are saved under `Variants` in `[codename]_Settings.json` together with the base settings (`StyleType` and `Mesh` are new optional keys; files without them load as Material-Style). Settings files without `Variants` keep loading as before.
+- On export, Material-Style variants generate variant materials (`[Material]_V1`, `[Material]_V2`, ...) and a `FortCosmeticMaterialVariant` (channel `Cosmetics.Variant.Channel.Material`). Mesh-Style variants generate `[codename]_[PartType]_V1` meshes and `CP_[PartType]_[codename]_V1` character parts with a `FortCosmeticCharacterPartVariant` (channel `Cosmetics.Variant.Channel.Parts`) for skins, or `SK_[codename]_V1` meshes with a `FortCosmeticMeshVariant` (channel `Cosmetics.Variant.Channel.Mesh`) for pickaxes. Style options use the tags `Cosmetics.Variant.Property.Stage1` (default), `Stage2`, ... Without variants, the export output is unchanged.
 
 ## Bundler
 

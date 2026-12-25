@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace UFMT.UnrealEngine
@@ -28,6 +29,13 @@ namespace UFMT.UnrealEngine
         public string CharmMeshName { get; set; }
         public string CurrentFnVersion { get; set; }
         public string UeSkinsPackagePath { get; set; }
+        // Only set when a Mesh-Style variant is exported, so the import data without variant meshes stays unchanged.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> VariantMeshFbxPaths { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> VariantMeshNames { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> VariantMeshPartTypes { get; set; }
     }
 
 }

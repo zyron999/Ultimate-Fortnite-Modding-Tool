@@ -76,6 +76,48 @@ namespace UFMT.FnAssetsLogic
             }
         }
 
+        internal static readonly string[] VariantMeshPartTypes = { "Body", "Head", "Faceacc", "Hat", "Charm" };
+
+        // Variant meshes for Mesh-Style variants live in Source\VariantMeshes\<PartType>\*.psk; returns keys in the form "<PartType>/<file name>".
+        internal static List<string> FindVariantMeshes(string variantMeshesPath, IReadOnlyList<string> partTypes)
+        {
+            List<string> options = new();
+            try
+            {
+                if (string.IsNullOrEmpty(variantMeshesPath) || !Directory.Exists(variantMeshesPath)) return options;
+                foreach (string pskPath in Directory.GetFiles(variantMeshesPath, "*.psk"))
+                {
+                    Log.Warning($"Ignored \"{Path.GetFileName(pskPath)}\" in {variantMeshesPath}: skin variant meshes must be inside a part type folder (e.g. VariantMeshes\\Hat\\MyMesh.psk).");
+                }
+                foreach (string folder in Directory.GetDirectories(variantMeshesPath))
+                {
+                    string folderName = Path.GetFileName(folder);
+                    string partType = partTypes?.FirstOrDefault(t => string.Equals(t, folderName, StringComparison.OrdinalIgnoreCase));
+                    if (partType == null)
+                    {
+                        Log.Warning($"VariantMeshes folder \"{folderName}\" is not a supported character part type and is ignored. Supported: {string.Join(", ", partTypes ?? Array.Empty<string>())}");
+                        continue;
+                    }
+                    foreach (string pskPath in Directory.GetFiles(folder, "*.psk").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                    {
+                        string meshName = Path.GetFileNameWithoutExtension(pskPath);
+                        if (meshName.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
+                        {
+                            Log.Warning($"Variant mesh \"{meshName}.psk\" is ignored: only letters, numbers and underscores are allowed in the file name.");
+                            continue;
+                        }
+                        string key = $"{partType}/{meshName}";
+                        if (!options.Contains(key)) options.Add(key);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"An error occured while trying to find the skin's variant meshes! {ex.Message}");
+            }
+            return options;
+        }
+
         internal static (bool isValid, string psaName, string jsonPath) FindLobbyAnimationFiles(string lobbyAnimationPath)
         {
             string psaName = string.Empty;

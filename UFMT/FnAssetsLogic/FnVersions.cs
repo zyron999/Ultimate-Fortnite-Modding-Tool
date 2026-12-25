@@ -30,6 +30,11 @@ namespace UFMT.FnAssets
         public string Name;
         public bool UseCustomScytheAnims = true;
         public int GabImpactComboExportIndex = 2;
+        // Walking Emote flag of the emote item definition (EID). Class and field names come from the Fortnite 9.10
+        // UE project (FNGameProj ++Fortnite+Release-9.10, AthenaDanceItemDefinition.h: UAthenaDanceItemDefinition::bMovingEmote).
+        // A Fortnite version without the walking flag can set WalkingEmotePropertyName to null to skip it with a log warning.
+        public string WalkingEmoteClassName = "AthenaDanceItemDefinition";
+        public string WalkingEmotePropertyName = "bMovingEmote";
     };
 
     public class FnVersionsData

@@ -14,7 +14,8 @@ namespace UFMT.UnrealEngine
     internal static class UnrealExportDataCollector
     {
         internal static UnrealExportSkinData CollectSkinData(string smallIcon, string largeIcon, ObservableCollection<Material> materials, string texturesPath, bool manuallySwizzleMaterials, string sourcePath, 
-        string lobbyAnimationFbx, string lobbyAnimationJson, List<CharacterPart> characterParts, string skinGender, string codename, string CID, string ueSkinsPackagePath)
+        string lobbyAnimationFbx, string lobbyAnimationJson, List<CharacterPart> characterParts, string skinGender, string codename, string CID, string ueSkinsPackagePath,
+        List<ResolvedVariant> resolvedVariants = null)
         {
             try
             {
@@ -40,6 +41,25 @@ namespace UFMT.UnrealEngine
                     if (manuallySwizzleMaterials && mat.Swizzle) specularTexturePaths.Add(Path.Combine(texturesPath, "Swizzled", $"{mat.SelectedSpecular}.png"));
                     else specularTexturePaths.Add(Path.Combine(texturesPath, $"{mat.SelectedSpecular}.png"));
                 }
+
+                List<string> variantMaterialNames = new();
+                if (resolvedVariants != null && resolvedVariants.Count > 0)
+                {
+                    foreach (ResolvedVariant variant in resolvedVariants)
+                    {
+                        if (!string.IsNullOrEmpty(variant.SmallIcon)) AddIfMissing(iconTexturePaths, Path.Combine(sourcePath, "Textures", $"{variant.SmallIcon}.png"));
+                        if (!string.IsNullOrEmpty(variant.LargeIcon)) AddIfMissing(iconTexturePaths, Path.Combine(sourcePath, "Textures", $"{variant.LargeIcon}.png"));
+                        foreach (ResolvedVariantMaterial variantMaterial in variant.Materials)
+                        {
+                            AddIfMissing(diffuseTexturePaths, Path.Combine(texturesPath, $"{variantMaterial.Diffuse}.png"));
+                            AddIfMissing(maskTexturePaths, Path.Combine(texturesPath, $"{variantMaterial.Mask}.png"));
+                            AddIfMissing(normalTexturePaths, Path.Combine(texturesPath, $"{variantMaterial.Normal}.png"));
+                            if (manuallySwizzleMaterials && variantMaterial.Swizzle) AddIfMissing(specularTexturePaths, Path.Combine(texturesPath, "Swizzled", $"{variantMaterial.Specular}.png"));
+                            else AddIfMissing(specularTexturePaths, Path.Combine(texturesPath, $"{variantMaterial.Specular}.png"));
+                            variantMaterialNames.Add(variantMaterial.VariantMaterialName);
+                        }
+                    }
+                }
                 Path.Combine(sourcePath, "Fbx", $"{lobbyAnimationFbx}.fbx");
 
                 string lobbyAnimationFbxFilePath = Path.Combine(sourcePath, "Fbx", "Lobby_Animation", $"{lobbyAnimationFbx}.fbx");
@@ -53,7 +73,7 @@ namespace UFMT.UnrealEngine
                     NormalTextures = normalTexturePaths,
                     SpecularTextures = specularTexturePaths,
                     IconTextures = iconTexturePaths,
-                    Materials = materials.Select(mat => mat.Name).ToList(),
+                    Materials = materials.Select(mat => mat.Name).Concat(variantMaterialNames).ToList(),
                     Codename = codename,
                     MeshNames = characterParts.Select(cp => Path.GetFileNameWithoutExtension(cp.FbxPath)).ToList(),
                     CID = CID,
@@ -67,6 +87,14 @@ namespace UFMT.UnrealEngine
                     CurrentFnVersion = App.Settings.FnVersion,
                     UeSkinsPackagePath = ueSkinsPackagePath
                 };
+
+                List<ResolvedVariant> meshVariants = resolvedVariants?.Where(v => v?.Mesh != null).ToList();
+                if (meshVariants != null && meshVariants.Count > 0)
+                {
+                    unrealData.VariantMeshFbxPaths = meshVariants.Select(v => $"{v.Mesh.FbxPath}.fbx").ToList();
+                    unrealData.VariantMeshNames = meshVariants.Select(v => v.Mesh.MeshName).ToList();
+                    unrealData.VariantMeshPartTypes = meshVariants.Select(v => v.Mesh.PartType).ToList();
+                }
 
                 return unrealData;
             }
@@ -117,7 +145,8 @@ namespace UFMT.UnrealEngine
             }
         }
 
-        internal static UnrealExportPickaxeData CollectPickaxeData(PickaxeData currentPickaxe, string uePackagePath, string unrealEngineVersion)
+        internal static UnrealExportPickaxeData CollectPickaxeData(PickaxeData currentPickaxe, string uePackagePath, string unrealEngineVersion,
+        List<ResolvedVariant> resolvedVariants = null)
         {
             try
             {
@@ -125,22 +154,54 @@ namespace UFMT.UnrealEngine
                 foreach (string soundWav in currentPickaxe.ImpactSoundWaves) allSoundWavPaths.Add(Path.Combine(currentPickaxe.SoundsPath, "Impact", soundWav));
                 foreach (string soundWav in currentPickaxe.ReadySoundWaves) allSoundWavPaths.Add(Path.Combine(currentPickaxe.SoundsPath, "Ready", soundWav));
                 foreach (string soundWav in currentPickaxe.SwingSoundWaves) allSoundWavPaths.Add(Path.Combine(currentPickaxe.SoundsPath, "Swing", soundWav));
+
+                List<string> diffuseTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedDiffuse}.png")).ToList();
+                List<string> maskTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedMask}.png")).ToList();
+                List<string> normalTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedNormal}.png")).ToList();
+                List<string> specularTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedSpecular}.png")).ToList();
+                List<string> iconTexturePaths = [Path.Combine(currentPickaxe.TexturesPath, $"{currentPickaxe.SmallIcon}.png"),
+                    Path.Combine(currentPickaxe.TexturesPath, $"{currentPickaxe.LargeIcon}.png")];
+                List<string> materialNames = currentPickaxe.Materials.Select(mat => mat.Name).ToList();
+
+                if (resolvedVariants != null && resolvedVariants.Count > 0)
+                {
+                    foreach (ResolvedVariant variant in resolvedVariants)
+                    {
+                        if (!string.IsNullOrEmpty(variant.SmallIcon)) AddIfMissing(iconTexturePaths, Path.Combine(currentPickaxe.TexturesPath, $"{variant.SmallIcon}.png"));
+                        if (!string.IsNullOrEmpty(variant.LargeIcon)) AddIfMissing(iconTexturePaths, Path.Combine(currentPickaxe.TexturesPath, $"{variant.LargeIcon}.png"));
+                        foreach (ResolvedVariantMaterial variantMaterial in variant.Materials)
+                        {
+                            AddIfMissing(diffuseTexturePaths, Path.Combine(currentPickaxe.TexturesPath, $"{variantMaterial.Diffuse}.png"));
+                            AddIfMissing(maskTexturePaths, Path.Combine(currentPickaxe.TexturesPath, $"{variantMaterial.Mask}.png"));
+                            AddIfMissing(normalTexturePaths, Path.Combine(currentPickaxe.TexturesPath, $"{variantMaterial.Normal}.png"));
+                            AddIfMissing(specularTexturePaths, Path.Combine(currentPickaxe.TexturesPath, $"{variantMaterial.Specular}.png"));
+                            materialNames.Add(variantMaterial.VariantMaterialName);
+                        }
+                    }
+                }
+
                 var unrealData = new UnrealExportPickaxeData()
                 {
                     FbxPath = currentPickaxe.FbxPath,
                     SoundWavPaths = allSoundWavPaths,
-                    DiffuseTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedDiffuse}.png")).ToArray(),
-                    MaskTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedMask}.png")).ToArray(),
-                    NormalTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedNormal}.png")).ToArray(),
-                    SpecularTexturePaths = currentPickaxe.Materials.Select(mat => Path.Combine(currentPickaxe.TexturesPath, $"{mat.SelectedSpecular}.png")).ToArray(),
-                    IconTexturePaths = [Path.Combine(currentPickaxe.TexturesPath, $"{currentPickaxe.SmallIcon}.png"),
-                    Path.Combine(currentPickaxe.TexturesPath, $"{currentPickaxe.LargeIcon}.png")],
+                    DiffuseTexturePaths = diffuseTexturePaths.ToArray(),
+                    MaskTexturePaths = maskTexturePaths.ToArray(),
+                    NormalTexturePaths = normalTexturePaths.ToArray(),
+                    SpecularTexturePaths = specularTexturePaths.ToArray(),
+                    IconTexturePaths = iconTexturePaths.ToArray(),
                     PhysicsJsonPaths = currentPickaxe.PhysicsAssetJsons.Select(json => Path.Combine(currentPickaxe.PhysicsPath, json)).ToArray(),
-                    MaterialNames = currentPickaxe.Materials.Select(mat => mat.Name).ToArray(),
+                    MaterialNames = materialNames.ToArray(),
                     Codename = currentPickaxe.Codename,
                     PID = currentPickaxe.PID,
                     UePickaxesPackagePath = uePackagePath,
                 };
+
+                List<ResolvedVariant> meshVariants = resolvedVariants?.Where(v => v?.Mesh != null).ToList();
+                if (meshVariants != null && meshVariants.Count > 0)
+                {
+                    unrealData.VariantMeshFbxPaths = meshVariants.Select(v => $"{v.Mesh.FbxPath}.fbx").ToList();
+                    unrealData.VariantMeshNames = meshVariants.Select(v => v.Mesh.MeshName).ToList();
+                }
 
                 return unrealData;
             }
@@ -149,6 +210,11 @@ namespace UFMT.UnrealEngine
                 Log.Error($"An error occured while trying to collect UnrealExportPickaxeData! {ex.Message}");
                 return null;
             }
+        }
+
+        private static void AddIfMissing(List<string> list, string value)
+        {
+            if (!string.IsNullOrEmpty(value) && !list.Contains(value)) list.Add(value);
         }
     }
 }

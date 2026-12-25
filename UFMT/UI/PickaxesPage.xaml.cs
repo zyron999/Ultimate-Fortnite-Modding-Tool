@@ -156,6 +156,7 @@ namespace UFMT.UI
                 if (!PickaxeValidator.ValidateAfterPathChange((sender as TextBox)?.Text, CurrentPickaxe)) return;
                 (bool success, CurrentPickaxe.PskPath, CurrentPickaxe.PhysicsAssetJsons) = PickaxeFolderScanner.GetMeshData(CurrentPickaxe.MeshesPath, CurrentPickaxe.PhysicsPath);
                 if (!success) return;
+                CurrentPickaxe.VariantMeshOptions = PickaxeFolderScanner.FindVariantMeshes(Path.Combine(CurrentPickaxe.SourcePath, "VariantMeshes"));
                 DefaultTextureSetup.CreateDefaultTextures(DefaultTextureSetup.FindMissingDefaultTextures(CurrentPickaxe.TexturesPath), CurrentPickaxe.TexturesPath);
                 CurrentPickaxe.Textures = Directory.GetFiles(CurrentPickaxe.TexturesPath).Select(tex => Path.GetFileNameWithoutExtension(tex)).ToList();
                 CurrentPickaxe.Materials = new ObservableCollection<PickaxeMaterial>(PskReader.GetPickaxeMaterialData(CurrentPickaxe.PskPath, false, this, CurrentPickaxe.Textures));
@@ -315,12 +316,41 @@ namespace UFMT.UI
 
                 if (!PickaxeValidator.ValidateBeforeExportProcess(uePickaxesPackagePath, ueProjectPath, ueExecutablePath, exportPickaxe.Name, exportPickaxe.Description,
                 exportPickaxe.Rarity, rarityComboBox.Items.Select(item => item as string).ToArray(), currentUeVersion, CurrentFnVersion)) return;
-                if (currentFnVersion.ManuallySwizzleMaterials) success =
-                (TextureSwizzler.SwizzleSpecularTextures(exportPickaxe.TexturesPath, exportPickaxe.Materials.Select(mat => mat.SelectedSpecular).ToArray()));
+
+                List<VariantBaseMaterial> variantBaseMaterials = exportPickaxe.Materials.Select(mat => new VariantBaseMaterial
+                {
+                    Name = mat.Name,
+                    Diffuse = mat.SelectedDiffuse,
+                    Mask = mat.SelectedMask,
+                    Normal = mat.SelectedNormal,
+                    Specular = mat.SelectedSpecular,
+                    Swizzle = mat.Swizzle
+                }).ToList();
+                if (!VariantAssetCreator.TryResolveVariants(exportPickaxe.Variants?.ToList(), variantBaseMaterials, exportPickaxe.Textures,
+                    out List<ResolvedVariant> resolvedVariants, out string variantError,
+                    exportPickaxe.SourcePath, null, exportPickaxe.Codename))
+                {
+                    Log.Error(variantError);
+                    return;
+                }
+                bool hasVariants = resolvedVariants.Count > 0;
+                List<string> variantMeshNames = resolvedVariants.Where(v => v.Mesh != null).Select(v => v.Mesh.MeshName).ToList();
+
+                if (currentFnVersion.ManuallySwizzleMaterials)
+                {
+                    IEnumerable<string> specularsToSwizzle = exportPickaxe.Materials.Select(mat => mat.SelectedSpecular);
+                    if (hasVariants) specularsToSwizzle = specularsToSwizzle.Concat(resolvedVariants.SelectMany(v => v.Materials).Select(mat => mat.Specular));
+                    success = (TextureSwizzler.SwizzleSpecularTextures(exportPickaxe.TexturesPath, specularsToSwizzle.ToArray()));
+                }
                 if (!success) return;
 
                 exportPickaxe.FbxPath = Path.Combine(exportPickaxe.SourcePath, "Fbx", "Meshes", $"SK_{exportPickaxe.Codename}.fbx");
                 if (!await FbxConverter.ConvertPskToFbx(exportPickaxe.PskPath, exportPickaxe.FbxPath)) return;
+                foreach (ResolvedVariant variant in resolvedVariants)
+                {
+                    if (variant.Mesh == null) continue;
+                    if (!await FbxConverter.ConvertPskToFbx(variant.Mesh.PskPath, $"{variant.Mesh.FbxPath}.fbx")) return;
+                }
 
                 string cookedAssetsPath = Path.Combine(Path.GetDirectoryName(ueProjectPath),
                 "Saved", "Cooked", "WindowsNoEditor", Path.GetFileNameWithoutExtension(ueProjectPath), "Content"); ;
@@ -330,7 +360,7 @@ namespace UFMT.UI
                 string physicsImporterPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", $"PhysicsImporter_{currentUeVersion.Name}.zip");
                 string cookedExportPickaxePath = Path.Combine(cookedAssetsPath, uePickaxesOsPath, exportPickaxe.Codename);
                 string OutputFnGameExportPickaxeFolder = Path.Combine(outputFnGamePath, "Content", uePickaxesOsPath, exportPickaxe.Codename);
-                UnrealExportPickaxeData unrealData = UnrealExportDataCollector.CollectPickaxeData(exportPickaxe, uePickaxesPackagePath, currentUeVersion.Name);
+                UnrealExportPickaxeData unrealData = UnrealExportDataCollector.CollectPickaxeData(exportPickaxe, uePickaxesPackagePath, currentUeVersion.Name, resolvedVariants);
                 if (unrealData == null) return;
 
                 if (!await UnrealDependencySetup.AddRequiredUeAssetsBeforeExport(ueProjectPath, currentUeVersion.BaseHeadPath, cookedExportPickaxePath, currentUeVersion.Name,
@@ -340,7 +370,7 @@ namespace UFMT.UI
                 await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "pickaxe");
                 if (!PickaxeValidator.ValidateAfterUeProcess(ueProjectPath, uePickaxesOsPath, exportPickaxe.Codename, unrealData.DiffuseTexturePaths, unrealData.MaskTexturePaths,
                 unrealData.NormalTexturePaths, unrealData.SpecularTexturePaths, unrealData.MaterialNames.ToList(), Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath),
-                exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, unrealData.SoundWavPaths, exportPickaxe.PID, cookedAssetsPath))
+                exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, unrealData.SoundWavPaths, exportPickaxe.PID, cookedAssetsPath, false, variantMeshNames))
                 {
                     Log.Error($"Unreal Engine import process failed!");
                     return;
@@ -351,13 +381,14 @@ namespace UFMT.UI
 
                 if (!PickaxeValidator.ValidateAfterUeProcess(ueProjectPath, uePickaxesOsPath, exportPickaxe.Codename, unrealData.DiffuseTexturePaths, unrealData.MaskTexturePaths,
                 unrealData.NormalTexturePaths, unrealData.SpecularTexturePaths, unrealData.MaterialNames.ToList(), Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath),
-                exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, unrealData.SoundWavPaths, exportPickaxe.PID, cookedAssetsPath, true))
+                exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, unrealData.SoundWavPaths, exportPickaxe.PID, cookedAssetsPath, true, variantMeshNames))
                 {
                     Log.Error($"Unreal Engine cook process failed!");
                     return;
                 }
 
-                currentUeVersion.FixRequiredFiles([], [Path.Combine(cookedExportPickaxePath, "Meshes", $"{Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath)}.uasset")]);
+                currentUeVersion.FixRequiredFiles([], new[] { Path.Combine(cookedExportPickaxePath, "Meshes", $"{Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath)}.uasset") }
+                .Concat(variantMeshNames.Select(name => Path.Combine(cookedExportPickaxePath, "Meshes", $"{name}.uasset"))).ToArray());
 
                 AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, currentUeVersion.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath, uePickaxesPackagePath, 
                 exportPickaxe.Path);
@@ -366,6 +397,9 @@ namespace UFMT.UI
 
                 PickaxeAssetCreator.CreateMaterials(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.Materials, currentFnVersion,
                 currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
+
+                if (hasVariants && !VariantAssetCreator.CreateVariantMaterials(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, resolvedVariants, currentFnVersion,
+                currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath)) return;
 
                 PickaxeAssetCreator.CreateImpactSoundCue(OutputFnGameExportPickaxeFolder, exportPickaxe.Codename, exportPickaxe.ImpactSoundWaves, currentFnVersion,
                 currentUeVersion.UassetApiEngineVer, uePickaxesPackagePath);
@@ -383,6 +417,13 @@ namespace UFMT.UI
 
                 PickaxeAssetCreator.CreatePid(outputFnGamePath, exportPickaxe.PID, exportPickaxe.Codename, exportPickaxe.Name, exportPickaxe.Description,
                 exportPickaxe.Rarity, exportPickaxe.Series, currentFnVersion, currentUeVersion.UassetApiEngineVer);
+
+                if (hasVariants)
+                {
+                    string pidUassetPath = Path.Combine(outputFnGamePath, "Content", "Athena", "Items", "Cosmetics", "Pickaxes", $"{exportPickaxe.PID}.uasset");
+                    if (!VariantAssetCreator.ApplyVariantsToItemDefinition(pidUassetPath, resolvedVariants, uePickaxesPackagePath, exportPickaxe.Codename,
+                        exportPickaxe.Name, exportPickaxe.LargeIcon, exportPickaxe.SmallIcon, currentUeVersion.UassetApiEngineVer, useCharacterPartVariants: false, fnVersion: currentFnVersion)) return;
+                }
 
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportPickaxe.Codename}.pak"));
                 Log.Success("Your custom pickaxe is ready! Check the output folder");
@@ -422,6 +463,18 @@ namespace UFMT.UI
                     {
                         Log.Error($"Specular texture '{mat.SelectedSpecular}' on material '{mat.Name}' saved in pickaxe's settings does not exist");
                         mat.SelectedSpecular = "Default_Specular";
+                    }
+                }
+
+                if (CurrentPickaxe.Variants != null)
+                {
+                    foreach (CosmeticVariant variant in CurrentPickaxe.Variants)
+                    {
+                        variant.RefreshOptions(CurrentPickaxe.Textures, CurrentPickaxe.VariantMeshOptions);
+                        foreach (VariantMaterial variantMaterial in variant.Materials)
+                        {
+                            variantMaterial.TextureOptions = CurrentPickaxe.Textures;
+                        }
                     }
                 }
 
@@ -627,7 +680,7 @@ namespace UFMT.UI
 
             foreach (var prop in typeof(PickaxeData).GetProperties())
             {
-                if (!prop.CanWrite || prop.IsDefined(typeof(JsonIgnoreAttribute), false))
+                if (!prop.CanWrite || prop.IsDefined(typeof(JsonIgnoreAttribute), false) || prop.Name == "Variants")
                     continue;
 
                 var val = prop.GetValue(loadedPickaxe);
@@ -704,11 +757,134 @@ namespace UFMT.UI
                         }
                     }
                 }
+                LoadVariants(loadedPickaxe.Variants, target);
             }
             catch (Exception ex)
             {
                 Log.Error(ex.Message);
             }
+        }
+
+        private void AddVariant_Click(object sender, RoutedEventArgs e)
+        {
+            if (CurrentPickaxe?.Materials == null || CurrentPickaxe.Materials.Count == 0)
+            {
+                Log.Error("Cannot add a variant: the pickaxe has no materials.");
+                return;
+            }
+            int variantNumber = 1;
+            while (CurrentPickaxe.Variants.Any(v => string.Equals(v.Name, $"Style {variantNumber}", StringComparison.OrdinalIgnoreCase))) variantNumber++;
+            CurrentPickaxe.Variants.Add(CreateVariant($"Style {variantNumber}"));
+            SavePickaxeConfig();
+        }
+
+        private void RemoveVariant_Click(object sender, RoutedEventArgs e)
+        {
+            if (CurrentPickaxe == null) return;
+            if ((sender as FrameworkElement)?.DataContext is not CosmeticVariant variant) return;
+            variant.Detach();
+            CurrentPickaxe.Variants.Remove(variant);
+            SavePickaxeConfig();
+        }
+
+        private CosmeticVariant CreateVariant(string name)
+        {
+            CosmeticVariant variant = new() { Name = name };
+            foreach (PickaxeMaterial mat in CurrentPickaxe.Materials)
+            {
+                VariantMaterial variantMaterial = new()
+                {
+                    Name = mat.Name,
+                    SelectedDiffuse = mat.SelectedDiffuse,
+                    SelectedMask = mat.SelectedMask,
+                    SelectedNormal = mat.SelectedNormal,
+                    SelectedSpecular = mat.SelectedSpecular,
+                    TextureOptions = CurrentPickaxe.Textures
+                };
+                variant.Materials.Add(variantMaterial);
+            }
+            variant.RefreshOptions(CurrentPickaxe.Textures, CurrentPickaxe.VariantMeshOptions);
+            variant.Attach(SavePickaxeConfig);
+            variant.IsLoading = false;
+            foreach (VariantMaterial variantMaterial in variant.Materials) variantMaterial.IsLoading = false;
+            return variant;
+        }
+
+        private void LoadVariants(IEnumerable<CosmeticVariant> loadedVariants, PickaxeData target)
+        {
+            target.Variants.Clear();
+            if (loadedVariants == null) return;
+            foreach (CosmeticVariant loadedVariant in loadedVariants)
+            {
+                if (loadedVariant == null) continue;
+                string name = (loadedVariant.Name ?? string.Empty).Trim();
+                string smallIcon = loadedVariant.SmallIcon ?? string.Empty;
+                if (smallIcon != string.Empty && !target.Textures.Contains(smallIcon))
+                {
+                    Log.Error($"Small icon '{smallIcon}' on variant '{name}' saved in settings JSON does not exist.");
+                    smallIcon = string.Empty;
+                }
+                string largeIcon = loadedVariant.LargeIcon ?? string.Empty;
+                if (largeIcon != string.Empty && !target.Textures.Contains(largeIcon))
+                {
+                    Log.Error($"Large icon '{largeIcon}' on variant '{name}' saved in settings JSON does not exist.");
+                    largeIcon = string.Empty;
+                }
+                if (!CosmeticVariant.IsKnownStyleType(loadedVariant.StyleType))
+                {
+                    Log.Warning($"Variant '{name}': unknown style type '{loadedVariant.StyleType}' saved in settings JSON, using Material-Style.");
+                }
+                string styleType = CosmeticVariant.NormalizeStyleType(loadedVariant.StyleType);
+                string mesh = (loadedVariant.Mesh ?? string.Empty).Trim();
+                if (mesh.Length > 0 && !target.VariantMeshOptions.Contains(mesh))
+                {
+                    Log.Error($"Variant mesh '{mesh}' on variant '{name}' saved in settings JSON does not exist in the Source\\VariantMeshes folder.");
+                    mesh = string.Empty;
+                }
+                CosmeticVariant variant = new() { Name = name, SmallIcon = smallIcon, LargeIcon = largeIcon, StyleType = styleType, Mesh = mesh };
+                foreach (PickaxeMaterial mat in target.Materials)
+                {
+                    VariantMaterial variantMaterial = new()
+                    {
+                        Name = mat.Name,
+                        SelectedDiffuse = mat.SelectedDiffuse,
+                        SelectedMask = mat.SelectedMask,
+                        SelectedNormal = mat.SelectedNormal,
+                        SelectedSpecular = mat.SelectedSpecular
+                    };
+                    VariantMaterial loadedMaterial = loadedVariant.Materials?.FirstOrDefault(m => m != null && m.Name == mat.Name);
+                    if (loadedMaterial != null)
+                    {
+                        variantMaterial.SelectedDiffuse = ResolveVariantTexture(name, mat.Name, "Diffuse", loadedMaterial.SelectedDiffuse, mat.SelectedDiffuse, target.Textures);
+                        variantMaterial.SelectedMask = ResolveVariantTexture(name, mat.Name, "Mask", loadedMaterial.SelectedMask, mat.SelectedMask, target.Textures);
+                        variantMaterial.SelectedNormal = ResolveVariantTexture(name, mat.Name, "Normal", loadedMaterial.SelectedNormal, mat.SelectedNormal, target.Textures);
+                        variantMaterial.SelectedSpecular = ResolveVariantTexture(name, mat.Name, "Specular", loadedMaterial.SelectedSpecular, mat.SelectedSpecular, target.Textures);
+                    }
+                    variant.Materials.Add(variantMaterial);
+                }
+                if (loadedVariant.Materials != null)
+                {
+                    foreach (VariantMaterial loadedMaterial in loadedVariant.Materials)
+                    {
+                        if (loadedMaterial != null && !target.Materials.Any(m => m.Name == loadedMaterial.Name))
+                        {
+                            Log.Warning($"Variant '{name}': material '{loadedMaterial.Name}' from settings was not found on the pickaxe and is ignored.");
+                        }
+                    }
+                }
+                variant.Attach(SavePickaxeConfig);
+                variant.IsLoading = false;
+                foreach (VariantMaterial variantMaterial in variant.Materials) variantMaterial.IsLoading = false;
+                target.Variants.Add(variant);
+            }
+        }
+
+        private static string ResolveVariantTexture(string variantName, string materialName, string textureType, string savedTexture, string baseTexture, List<string> textures)
+        {
+            if (string.IsNullOrEmpty(savedTexture)) return baseTexture;
+            if (textures.Contains(savedTexture)) return savedTexture;
+            Log.Error($"{textureType} texture '{savedTexture}' on material '{materialName}' of variant '{variantName}' saved in settings JSON does not exist.");
+            return baseTexture;
         }
 
         private static readonly JsonSerializerOptions SaveOptions = new()
@@ -876,8 +1052,11 @@ namespace UFMT.UI
         internal string[] SwingSoundWaves { get; set; }
         public event PropertyChangedEventHandler PropertyChanged;
         public ObservableCollection<PickaxeMaterial> Materials { get; set; } = new();
+        public ObservableCollection<CosmeticVariant> Variants { get; set; } = new();
         [JsonIgnore]
         public List<string> Textures { get; set; } = new();
+        [JsonIgnore]
+        public List<string> VariantMeshOptions { get; set; } = new();
         protected void OnPropertyChanged([CallerMemberName] string propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
@@ -886,6 +1065,7 @@ namespace UFMT.UI
         {
             PickaxeData clone = (PickaxeData)this.MemberwiseClone();
             clone.Materials = new ObservableCollection<PickaxeMaterial>(Materials.Select(m => m.Clone()));
+            clone.Variants = new ObservableCollection<CosmeticVariant>(Variants.Select(v => v.Clone()));
             return clone;
         }
     }

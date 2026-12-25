@@ -507,8 +507,12 @@ namespace UFMT.UI
                 (float)exportEmote.LoopSectionStart);
                 EmoteAssetCreator.CreateSoundCues(OutputFnGameExportEmoteFolder, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename, 
                 emoteUsesIntro, (float)exportEmote.LoopSoundStartTime);
-                EmoteAssetCreator.CreateEid(outputFnGamePath, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename,
-                exportEmote.EID, exportEmote.Name, exportEmote.Description, exportEmote.Rarity, exportEmote.Series);
+                if (!EmoteAssetCreator.CreateEid(outputFnGamePath, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename,
+                exportEmote.EID, exportEmote.Name, exportEmote.Description, exportEmote.Rarity, exportEmote.Series, exportEmote.WalkingEmote))
+                {
+                    Log.Error("Emote export stopped because the emote item definition could not be written and verified.");
+                    return;
+                }
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportEmote.Codename}.pak"));
 
                 Log.Success("Your custom emote is ready! Check the output folder");
@@ -633,6 +637,19 @@ namespace UFMT.UI
                 if (_eid != value)
                 {
                     _eid = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+        private bool _walkingEmote = false;
+        public bool WalkingEmote
+        {
+            get => _walkingEmote;
+            set
+            {
+                if (_walkingEmote != value)
+                {
+                    _walkingEmote = value;
                     OnPropertyChanged();
                 }
             }

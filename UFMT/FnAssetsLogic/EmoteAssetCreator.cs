@@ -216,8 +216,24 @@ namespace UFMT.FnAssets
             soundCue3PAsset.Write(soundCue3PUassetPath);
         }
 
-        internal static void CreateEid(string OutputFnGamePath, FnVersion fnVersion, UeVersion ueVersion, string ueEmotesPackagePath, string codename, 
-        string eid, string name, string description, string rarity, string series)
+        // Creates the emote item definition (EID, class AthenaDanceItemDefinition). Returns false if writing or verifying fails.
+        // walkingEmote sets UAthenaDanceItemDefinition::bMovingEmote (FNGameProj 9.10, AthenaDanceItemDefinition.h).
+        internal static bool CreateEid(string OutputFnGamePath, FnVersion fnVersion, UeVersion ueVersion, string ueEmotesPackagePath, string codename, 
+        string eid, string name, string description, string rarity, string series, bool walkingEmote = false)
+        {
+            try
+            {
+                return CreateEidCore(OutputFnGamePath, fnVersion, ueVersion, ueEmotesPackagePath, codename, eid, name, description, rarity, series, walkingEmote);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"An error occurred while creating the emote item definition \"{eid}\": {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool CreateEidCore(string OutputFnGamePath, FnVersion fnVersion, UeVersion ueVersion, string ueEmotesPackagePath, string codename, 
+        string eid, string name, string description, string rarity, string series, bool walkingEmote)
         {
             string eidUassetName = $"{eid}.uasset";
             string eidUassetPath = Path.Combine(OutputFnGamePath, "Content", "Athena", "Items", "Cosmetics", "Dances", eidUassetName);
@@ -284,7 +300,163 @@ namespace UFMT.FnAssets
             }
 
             Console.WriteLine($"Changed the Rarity in {eid} to {rarity}");
-            eidAsset.Write(eidUassetPath);
+
+            // Walking Emote flag: bool UAthenaDanceItemDefinition::bMovingEmote
+            // (Fortnite 9.10 UE project, FNGameProj ++Fortnite+Release-9.10, AthenaDanceItemDefinition.h).
+            // With the option off the asset data stays unchanged (default = old state).
+            bool walkingFlagWritten = false;
+            try
+            {
+                if (walkingEmote)
+                {
+                    string propertyName = fnVersion?.WalkingEmotePropertyName;
+                    string expectedClassName = fnVersion?.WalkingEmoteClassName;
+                    string exportClassName = GetClassName(eidAsset, export0);
+                    if (fnVersion == null || string.IsNullOrEmpty(propertyName) || string.IsNullOrEmpty(expectedClassName))
+                    {
+                        Log.Warning($"Walking Emote is not supported for Fortnite version {fnVersion?.Name ?? "unknown"}; exporting {eid} without the walking flag.");
+                    }
+                    else if (exportClassName != expectedClassName)
+                    {
+                        Log.Warning($"Walking Emote is not supported for \"{exportClassName ?? "unknown class"}\" in Fortnite version {fnVersion.Name} (expected \"{expectedClassName}\"); exporting {eid} without the walking flag.");
+                    }
+                    else
+                    {
+                        // UAssetAPI can only append to the name map before serialization starts; reserve every name used by the new BoolProperty.
+                        eidAsset.AddNameReference(FString.FromString("BoolProperty"));
+                        eidAsset.AddNameReference(FString.FromString(propertyName));
+                        int existingIndex = export0.Data.FindIndex(p => p.Name?.Value?.Value == propertyName);
+                        if (existingIndex >= 0)
+                        {
+                            if (export0.Data[existingIndex] is BoolPropertyData existingFlag)
+                            {
+                                existingFlag.Value = true;
+                                walkingFlagWritten = true;
+                            }
+                            else
+                            {
+                                Log.Warning($"The property \"{propertyName}\" in {eidUassetName} is not a BoolProperty; exporting {eid} without the walking flag.");
+                            }
+                        }
+                        else
+                        {
+                            export0.Data.Add(new BoolPropertyData(FName.FromString(eidAsset, propertyName)) { Value = true });
+                            walkingFlagWritten = true;
+                        }
+                    }
+                }
+
+                eidAsset.Write(eidUassetPath);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"An error occurred while writing the emote item definition \"{eid}\": {ex.Message}");
+                return false;
+            }
+
+            if (!VerifyWalkingEmote(eidUassetPath, ueVersion.UassetApiEngineVer, fnVersion, walkingFlagWritten, out string walkingError))
+            {
+                Log.Error($"The walking emote data written to \"{eidUassetName}\" is not valid: {walkingError}");
+                return false;
+            }
+            if (walkingFlagWritten) Log.Success($"Enabled Walking Emote ({fnVersion.WalkingEmotePropertyName}=true) on {eidUassetName}");
+            return true;
+        }
+
+        private static string GetClassName(UAsset asset, NormalExport export)
+        {
+            int classIndex = export.ClassIndex?.Index ?? 0;
+            if (classIndex >= 0 || -classIndex > asset.Imports.Count) return null;
+            return asset.Imports[-classIndex - 1].ObjectName?.Value?.Value;
+        }
+
+        // Re-reads the written EID asset and proves the walking flag state, like VerifyVariantLinks does for variants:
+        // Walking Emote on: the AthenaDanceItemDefinition must carry one BoolProperty bMovingEmote set to true.
+        // Walking Emote off: the flag must stay absent or false, so existing emote exports keep their old state.
+        internal static bool VerifyWalkingEmote(string eidUassetPath, EngineVersion uassetApiEngineVersion, FnVersion fnVersion, bool expectedWalkingEmote, out string error)
+        {
+            error = null;
+            try
+            {
+                if (!File.Exists(eidUassetPath))
+                {
+                    error = "the emote item definition file does not exist";
+                    return false;
+                }
+                var asset = new UAsset(eidUassetPath, uassetApiEngineVersion);
+                if (asset.Exports.Count == 0 || asset.Exports[0] is not NormalExport itemExport)
+                {
+                    error = "the emote item definition has no main export";
+                    return false;
+                }
+
+                string propertyName = fnVersion?.WalkingEmotePropertyName ?? "bMovingEmote";
+                if (expectedWalkingEmote)
+                {
+                    string expectedClassName = fnVersion?.WalkingEmoteClassName ?? "AthenaDanceItemDefinition";
+                    int classIndex = itemExport.ClassIndex?.Index ?? 0;
+                    if (classIndex >= 0 || -classIndex > asset.Imports.Count)
+                    {
+                        error = "the emote item definition has no class import";
+                        return false;
+                    }
+                    Import classImport = asset.Imports[-classIndex - 1];
+                    string className = classImport.ObjectName?.Value?.Value;
+                    int moduleReference = classImport.OuterIndex?.Index ?? 0;
+                    string modulePackage = moduleReference < 0 && -moduleReference <= asset.Imports.Count ? asset.Imports[-moduleReference - 1].ObjectName?.Value?.Value : null;
+                    if (classImport.ClassPackage?.Value?.Value != "/Script/CoreUObject" || classImport.ClassName?.Value?.Value != "Class" ||
+                        modulePackage != "/Script/FortniteGame" || className != expectedClassName)
+                    {
+                        error = $"the item definition class is \"{modulePackage}.{className}\" instead of \"/Script/FortniteGame.{expectedClassName}\"";
+                        return false;
+                    }
+                    if (string.IsNullOrEmpty(propertyName))
+                    {
+                        error = "this Fortnite version has no walking emote property name";
+                        return false;
+                    }
+                    List<PropertyData> flags = itemExport.Data.Where(p => p.Name?.Value?.Value == propertyName).ToList();
+                    if (flags.Count == 0)
+                    {
+                        error = $"the property \"{propertyName}\" is missing";
+                        return false;
+                    }
+                    if (flags.Count > 1)
+                    {
+                        error = $"the property \"{propertyName}\" exists {flags.Count} times";
+                        return false;
+                    }
+                    if (flags[0] is not BoolPropertyData flag)
+                    {
+                        error = $"the property \"{propertyName}\" is not a BoolProperty";
+                        return false;
+                    }
+                    if (!flag.Value)
+                    {
+                        error = $"the property \"{propertyName}\" is false instead of true";
+                        return false;
+                    }
+                    return true;
+                }
+
+                if (!string.IsNullOrEmpty(propertyName))
+                {
+                    foreach (PropertyData property in itemExport.Data.Where(p => p.Name?.Value?.Value == propertyName))
+                    {
+                        if (property is BoolPropertyData flag && flag.Value)
+                        {
+                            error = $"the property \"{propertyName}\" is true but Walking Emote is off";
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
         }
     }
 }

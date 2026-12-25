@@ -85,9 +85,20 @@
     </When>
   </Choose>
   <Target Name="BeforeBuildMigrated" BeforeTargets="PreBuildEvent">
-    <Exec ContinueOnError="true" ConsoleToMsBuild="true" Command="git rev-parse --short HEAD">
-      <Output TaskParameter="ConsoleOutput" PropertyName="GitCommit" />
+    <Exec ContinueOnError="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ConsoleToMsBuild="true" StandardErrorImportance="Low" Command="git rev-parse --short HEAD">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitCommitOutput" />
+      <Output TaskParameter="ExitCode" PropertyName="GitCommitExitCode" />
     </Exec>
+    <PropertyGroup>
+      <GitCommit>$(GitCommitOutput.Trim())</GitCommit>
+      <GitCommit Condition="'$(GitCommitExitCode)' != '0'">unknown</GitCommit>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(GitCommitExitCode)' == '0'">
+      <GitCommit Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(GitCommit)', '^[0-9a-fA-F]{4,40}$'))">unknown</GitCommit>
+    </PropertyGroup>
+    <PropertyGroup>
+      <GitCommit Condition="'$(GitCommit)' == ''">unknown</GitCommit>
+    </PropertyGroup>
     <WriteLinesToFile File="$(ProjectDir)git_commit.txt" Overwrite="true" Lines="$(GitCommit)" />
   </Target>
   <Target Name="AfterBuildMigrated" AfterTargets="Build">

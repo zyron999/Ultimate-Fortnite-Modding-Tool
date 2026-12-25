@@ -118,6 +118,87 @@
                         <ComboBox x:Name="LargeIconComboBox" SelectionChanged="LargeIcon_SelectionChanged"/>
                     </StackPanel>
                 </StackPanel>
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Variants" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="Add locker styles that swap material textures or a mesh. Choose the style type at the top of each variant. The base look is always available as the default style."
+                               Foreground="LightGray" FontSize="15"/>
+                    <ListView x:Name="VariantsListView" SelectionMode="None" ItemsSource="{x:Bind CurrentPickaxe.Variants, Mode=OneWay}">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:CosmeticVariant">
+                                <Expander HorizontalAlignment="Stretch" Margin="0,0,0,12">
+                                    <Expander.Header>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                    </Expander.Header>
+                                    <StackPanel Spacing="12" Padding="16">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="Style Type" FontSize="16" VerticalAlignment="Center"/>
+                                            <ComboBox Width="220" ItemsSource="{Binding StyleTypeOptions}" SelectedItem="{Binding StyleTypeDisplay, Mode=TwoWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="Name" FontSize="16" VerticalAlignment="Center"/>
+                                            <TextBox Width="260" PlaceholderText="Enter style name" MaxLength="50"
+                                                     Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <Button Content="Remove variant" Click="RemoveVariant_Click"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="Small Icon" FontSize="16" VerticalAlignment="Center"/>
+                                            <ComboBox Width="220" ItemsSource="{Binding SmallIconOptions}" SelectedItem="{Binding SmallIconDisplay, Mode=TwoWay}"/>
+                                            <Border Width="10"/>
+                                            <TextBlock Text="Large Icon" FontSize="16" VerticalAlignment="Center"/>
+                                            <ComboBox Width="220" ItemsSource="{Binding LargeIconOptions}" SelectedItem="{Binding LargeIconDisplay, Mode=TwoWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Spacing="8" Visibility="{x:Bind local:CosmeticVariant.ToVisibility(IsMaterialStyle), Mode=OneWay}">
+                                            <TextBlock Text="Material-Style: textures per material. Values that match the base material are not changed for this style."
+                                                       Foreground="LightGray" FontSize="15"/>
+                                            <ListView ItemsSource="{Binding Materials}" SelectionMode="None">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate x:DataType="local:VariantMaterial">
+                                                        <StackPanel Spacing="8" Padding="0,0,0,8">
+                                                            <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="15"/>
+                                                            <Grid RowSpacing="6" ColumnSpacing="12">
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="150"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Diffuse Texture" VerticalAlignment="Center" FontSize="15"/>
+                                                                <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding TextureOptions}"
+                                                                          SelectedItem="{Binding SelectedDiffuse, Mode=TwoWay}" PlaceholderText="Select Texture..."/>
+                                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Mask Texture" VerticalAlignment="Center" FontSize="15"/>
+                                                                <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding TextureOptions}"
+                                                                          SelectedItem="{Binding SelectedMask, Mode=TwoWay}" PlaceholderText="Select Texture..."/>
+                                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Normal Texture" VerticalAlignment="Center" FontSize="15"/>
+                                                                <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding TextureOptions}"
+                                                                          SelectedItem="{Binding SelectedNormal, Mode=TwoWay}" PlaceholderText="Select Texture..."/>
+                                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Specular Texture" VerticalAlignment="Center" FontSize="15"/>
+                                                                <ComboBox Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding TextureOptions}"
+                                                                          SelectedItem="{Binding SelectedSpecular, Mode=TwoWay}" PlaceholderText="Select Texture..."/>
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                        </StackPanel>
+                                        <StackPanel Spacing="8" Visibility="{x:Bind local:CosmeticVariant.ToVisibility(IsMeshStyle), Mode=OneWay}">
+                                            <TextBlock Text="Mesh-Style: put the variant mesh as .psk into Source\VariantMeshes\ and select it here. The style swaps the pickaxe mesh. Variant materials use the material slot names of the base mesh."
+                                                       Foreground="LightGray" FontSize="15" TextWrapping="Wrap"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="Variant Mesh" FontSize="16" VerticalAlignment="Center"/>
+                                                <ComboBox Width="320" ItemsSource="{Binding MeshOptions}" SelectedItem="{Binding MeshDisplay, Mode=TwoWay}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <Button Content="Add variant" Click="AddVariant_Click" HorizontalAlignment="Left"/>
+                </StackPanel>
                 <StackPanel Spacing="20">
                     <TextBlock Text="Pickaxe Settings" FontSize="20" FontWeight="SemiBold"/>
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="6, 0, 0, 0">

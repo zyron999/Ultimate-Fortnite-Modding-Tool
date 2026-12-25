@@ -31,6 +31,9 @@ retarget_source = data.get("RetargetSource")
 head_mesh_name = data.get("HeadMeshName")
 hat_mesh_name = data.get("HatMeshName")
 charm_mesh_name = data.get("CharmMeshName")
+variant_mesh_fbx_paths = data.get("VariantMeshFbxPaths") or []
+variant_mesh_names     = data.get("VariantMeshNames") or []
+variant_mesh_part_types = data.get("VariantMeshPartTypes") or []
 fn_version = data.get("CurrentFnVersion")
 ue_skins_package_path = data.get("UeSkinsPackagePath")
 
@@ -421,6 +424,47 @@ for i in range(len(fbx_paths)):
 
     apply_materials_to_mesh(asset_names[i])
     apply_lod_settings(asset_names[i])
+    unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+
+# Mesh-Style variants: import each variant mesh like the base mesh of the same character part type.
+for i in range(len(variant_mesh_fbx_paths)):
+    variant_mesh_name = variant_mesh_names[i]
+    variant_part_type = variant_mesh_part_types[i]
+    import_fbx(variant_mesh_fbx_paths[i], variant_mesh_name,
+               use_base_head=(variant_part_type == "Head"),
+               use_hat_skeleton=(variant_part_type == "Hat"),
+               use_charm_skeleton=(variant_part_type == "Charm"))
+    mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, variant_mesh_name))
+
+    if variant_part_type == "Head":
+        anim_bp_path = "/Game/Base/Head/Skeleton/Base_Head_AnimBP.Base_Head_AnimBP_C"
+        if (fn_version == "9.41"):
+            anim_bp_path = "/Game/Modding/Base_Head/Base_Head_Modding_AnimBP.Base_Head_Modding_AnimBP_C"
+        mesh.set_editor_property(
+            "post_process_anim_blueprint",
+            unreal.load_class(None, anim_bp_path)
+        )
+
+    elif variant_part_type == "Charm":
+        mesh.set_editor_property(
+            "post_process_anim_blueprint",
+            unreal.load_class(None, "/Game/Accessories/FORT_Tails/Common/Fortnite_Base_Tail_AnimBP.Fortnite_Base_Tail_AnimBP_C")
+        )
+
+    elif variant_part_type == "Hat":
+        pass
+
+    else:
+        anim_bp = create_anim_blueprint("{}_AnimBP".format(variant_mesh_name), "{}_Skeleton".format(variant_mesh_name))
+        unreal.PhysicsImporter.build_anim_graph(anim_bp, [])
+        unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
+        mesh.set_editor_property(
+            "post_process_anim_blueprint",
+            unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, variant_mesh_name))
+        )
+
+    apply_materials_to_mesh(variant_mesh_name)
+    apply_lod_settings(variant_mesh_name)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
 
 for i in range(len(diffuse_textures)):

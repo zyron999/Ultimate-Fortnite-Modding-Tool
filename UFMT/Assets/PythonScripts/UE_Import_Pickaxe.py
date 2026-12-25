@@ -27,6 +27,8 @@ sound_paths           = data.get("SoundWavPaths")
 package_path          = data.get("UePickaxesPackagePath")
 use_physics           = len(physics_asset_paths) != 0
 mesh_name             = os.path.splitext(os.path.basename(fbx_path))[0]
+variant_mesh_fbx_paths = data.get("VariantMeshFbxPaths") or []
+variant_mesh_names     = data.get("VariantMeshNames") or []
 
 fbx_destination_path = "{}/{}/Meshes".format(package_path, codename)
 tex_destination_path = "{}/{}/Textures".format(package_path, codename)
@@ -315,6 +317,23 @@ if use_physics:
 apply_materials_to_mesh(mesh_name)
 apply_lod_settings(mesh_name)
 unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+
+# Mesh-Style variants: import each variant mesh like the base pickaxe mesh.
+for i in range(len(variant_mesh_fbx_paths)):
+    variant_mesh_name = variant_mesh_names[i]
+    import_fbx(variant_mesh_fbx_paths[i], variant_mesh_name, use_physics)
+    variant_mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path, variant_mesh_name))
+    if use_physics:
+        anim_bp = create_anim_blueprint("{}_AnimBP".format(variant_mesh_name), "{}_Skeleton".format(variant_mesh_name))
+        unreal.PhysicsImporter.build_anim_graph(anim_bp, [])
+        unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
+        variant_mesh.set_editor_property(
+            "post_process_anim_blueprint",
+            unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, variant_mesh_name))
+        )
+    apply_materials_to_mesh(variant_mesh_name)
+    apply_lod_settings(variant_mesh_name)
+    unreal.EditorAssetLibrary.save_loaded_asset(variant_mesh)
 
 for i in range(len(diffuse_textures)):
     import_texture(diffuse_textures[i], "diffuse")
