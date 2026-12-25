@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using System;
 using UAssetAPI.CustomVersions;
@@ -271,7 +271,11 @@ public class TextPropertyData : PropertyData<FString>
             {
                 case TextHistoryType.None:
                     Value = null;
-                    if (reader.Asset.GetCustomVersion<FEditorObjectVersion>() >= FEditorObjectVersion.CultureInvariantTextSerializationKeyStability)
+                    // Fortnite 9.10 packages (ObjectVersion VER_UE4_FIX_WIDE_STRING_CRC, FEditorObjectVersion 34) store an empty
+                    // FText as flags + 0xFF only (5 bytes), with no bHasCultureInvariantString int32 (checked in real 9.10 CID/PID
+                    // UnlockRequirements). The int32 belongs to newer packages (4.24 and later).
+                    if (reader.Asset.ObjectVersion > ObjectVersion.VER_UE4_FIX_WIDE_STRING_CRC &&
+                        reader.Asset.GetCustomVersion<FEditorObjectVersion>() >= FEditorObjectVersion.CultureInvariantTextSerializationKeyStability)
                     {
                         bool bHasCultureInvariantString = reader.ReadInt32() == 1;
                         if (bHasCultureInvariantString)
@@ -363,7 +367,10 @@ public class TextPropertyData : PropertyData<FString>
             switch (HistoryType)
             {
                 case TextHistoryType.None:
-                    if (writer.Asset.GetCustomVersion<FEditorObjectVersion>() >= FEditorObjectVersion.CultureInvariantTextSerializationKeyStability)
+                    // Fortnite 9.10 packages (ObjectVersion VER_UE4_FIX_WIDE_STRING_CRC) write flags + 0xFF only (5 bytes), like the real
+                    // 9.10 assets. The bHasCultureInvariantString int32 is only written for newer packages (4.24 and later).
+                    if (writer.Asset.ObjectVersion > ObjectVersion.VER_UE4_FIX_WIDE_STRING_CRC &&
+                        writer.Asset.GetCustomVersion<FEditorObjectVersion>() >= FEditorObjectVersion.CultureInvariantTextSerializationKeyStability)
                     {
                         if (CultureInvariantString == null || string.IsNullOrEmpty(CultureInvariantString.Value))
                         {

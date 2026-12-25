@@ -150,7 +150,7 @@ namespace UFMT.FnAssetsLogic
 
         internal static bool ValidateAfterUeProcess(string ueProjectPath, string uePickaxesOsPath, string codename, string[] diffuseTextures, string[] maskTextures,
         string[] normalTextures, string[] specularTextures, List<string> materialNames, string mesh, string smallIcon, string largeIcon, List<string> allSoundWaves,
-        string pid, string cookedAssetsPath, bool validateAfterCook = false)
+        string pid, string cookedAssetsPath, bool validateAfterCook = false, List<string> variantMeshes = null)
         {
             // if a pickaxe had none material, don't check if it exists because ue materials cannot be none since that's a keyword
             if (materialNames.Contains("None")) materialNames.Remove("None");
@@ -170,6 +170,7 @@ namespace UFMT.FnAssetsLogic
             string ueSearchPath = validateAfterCook ? cookedCurrentPickaxePath : contentCurrentPickaxePath;
 
             if (!FindUeAssetFiles(Path.Combine(ueSearchPath, "Meshes"), mesh, validateAfterCook)) return false;
+            if (variantMeshes != null && variantMeshes.Any(variantMesh => !FindUeAssetFiles(Path.Combine(ueSearchPath, "Meshes"), variantMesh, validateAfterCook))) return false;
             if (materialNames.Any(mat => !FindUeAssetFiles(Path.Combine(ueSearchPath, "Materials"), mat, validateAfterCook))) return false;
             if (diffuseTextures.Any(tex => !FindUeAssetFiles(Path.Combine(ueSearchPath, "Textures"), Path.GetFileName(tex), validateAfterCook))) return false;
             if (maskTextures.Any(tex => !FindUeAssetFiles(Path.Combine(ueSearchPath, "Textures"), Path.GetFileName(tex), validateAfterCook))) return false;

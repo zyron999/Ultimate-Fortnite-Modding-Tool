@@ -1,5 +1,6 @@
 ﻿
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace UFMT.UnrealEngine
 {
@@ -17,5 +18,10 @@ namespace UFMT.UnrealEngine
         public string Codename { get; set; }
         public string PID { get; set; } = string.Empty;
         public string UePickaxesPackagePath { get; set; }
+        // Only set when a Mesh-Style variant is exported, so the import data without variant meshes stays unchanged.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> VariantMeshFbxPaths { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> VariantMeshNames { get; set; }
     }
 }

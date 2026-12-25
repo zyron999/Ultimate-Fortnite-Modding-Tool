@@ -87,6 +87,11 @@
                                 PlaceholderText="Enter emote EID" MaxLength="50" x:Name="characterCIDTextBox" Text="{x:Bind CurrentEmote.EID, Mode=TwoWay}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="6, 0, 0, 0">
+                        <CheckBox Content="Walking Emote" x:Name="walkingEmoteCheckBox"
+                                  IsChecked="{x:Bind CurrentEmote.WalkingEmote, Mode=TwoWay}"
+                                  ToolTipService.ToolTip="Lets the emote move the player while it plays (sets the walking flag bMovingEmote in the emote item definition)."/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="6, 0, 0, 0">
                         <TextBlock Text="Rarity" 
                                 FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <ComboBox

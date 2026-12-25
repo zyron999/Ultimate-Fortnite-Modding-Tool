@@ -131,7 +131,8 @@ namespace UFMT.FnAssetsLogic
         }
 
         internal static bool ValidateAfterUeImport(string ueProjectPath, string ueSkinsOsPath, string codename, List<string> diffuseTextures, List<string> maskTextures,
-        List<string> normalTextures, List<string> specularTextures, List<string> materials, List<string> meshes, string smallIcon, string largeIcon, string lobbyAnimation, string cid)
+        List<string> normalTextures, List<string> specularTextures, List<string> materials, List<string> meshes, string smallIcon, string largeIcon, string lobbyAnimation, string cid,
+        List<string> variantMeshes = null)
         {
             // if a skin had none material, don't check if it exists because ue materials cannot be none since that's a keyword
             if (materials.Contains("None")) materials.Remove("None");
@@ -143,6 +144,7 @@ namespace UFMT.FnAssetsLogic
                 return false;
             }
             if (meshes.Any(mesh => !FindUeAssetFiles(Path.Combine(contentCurrentSkinPath, "Meshes"), mesh, false))) return false;
+            if (variantMeshes != null && variantMeshes.Any(mesh => !FindUeAssetFiles(Path.Combine(contentCurrentSkinPath, "Meshes"), mesh, false))) return false;
             if (materials.Any(mat => !FindUeAssetFiles(Path.Combine(contentCurrentSkinPath, "Materials"), mat, false))) return false;
             if (diffuseTextures.Any(tex => !FindUeAssetFiles(Path.Combine(contentCurrentSkinPath, "Textures"), Path.GetFileName(tex), false))) return false;
             if (maskTextures.Any(tex => !FindUeAssetFiles(Path.Combine(contentCurrentSkinPath, "Textures"), Path.GetFileName(tex), false))) return false;
@@ -159,7 +161,8 @@ namespace UFMT.FnAssetsLogic
         }
 
         internal static bool ValidateAfterUeCook(string cookedCurrentSkinPath, string codename, List<string> diffuseTextures, List<string> maskTextures,
-        List<string> normalTextures, List<string> specularTextures, List<string> materials, List<string> meshes, string smallIcon, string largeIcon, string lobbyAnimation, string cid)
+        List<string> normalTextures, List<string> specularTextures, List<string> materials, List<string> meshes, string smallIcon, string largeIcon, string lobbyAnimation, string cid,
+        List<string> variantMeshes = null)
         {
             // if a skin had none material, don't check if it exists because ue materials cannot be none since that's a keyword
             if (materials.Contains("None")) materials.Remove("None");
@@ -170,6 +173,7 @@ namespace UFMT.FnAssetsLogic
                 return false;
             }
             if (meshes.Any(mesh => !FindUeAssetFiles(Path.Combine(cookedCurrentSkinPath, "Meshes"), mesh, true))) return false;
+            if (variantMeshes != null && variantMeshes.Any(mesh => !FindUeAssetFiles(Path.Combine(cookedCurrentSkinPath, "Meshes"), mesh, true))) return false;
             if (materials.Any(mat => !FindUeAssetFiles(Path.Combine(cookedCurrentSkinPath, "Materials"), mat, true))) return false;
             if (diffuseTextures.Any(tex => !FindUeAssetFiles(Path.Combine(cookedCurrentSkinPath, "Textures"), Path.GetFileName(tex), true))) return false;
             if (maskTextures.Any(tex => !FindUeAssetFiles(Path.Combine(cookedCurrentSkinPath, "Textures"), Path.GetFileName(tex), true))) return false;
