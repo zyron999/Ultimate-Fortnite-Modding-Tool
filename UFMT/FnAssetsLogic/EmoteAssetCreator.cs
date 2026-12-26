@@ -258,7 +258,7 @@ namespace UFMT.FnAssetsLogic
             if (series == "None") export0.Data.RemoveAt(10);
             else
             {
-                string seriesCodename = SkinAssetCreator.SeriesCodenames.GetValueOrDefault(series) ?? series;
+                string seriesCodename = AssetCreatorHelper.SeriesCodenames.GetValueOrDefault(series) ?? series;
                 importData[2].ObjectName.Value.Value = seriesCodename;
                 importData[3].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
                 Console.WriteLine($"Changed the Series in {eid} to {series}");

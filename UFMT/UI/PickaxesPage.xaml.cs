@@ -91,7 +91,7 @@ namespace UFMT.UI
                     seriesComboBox.Items.Insert(0, "None");
                     Log.Warning("Failed to find 'None' in Settings JSON; added it automatically.");
                 }
-                foreach (string defaultSeries in SkinAssetCreator.SeriesCodenames.Keys)
+                foreach (string defaultSeries in AssetCreatorHelper.SeriesCodenames.Keys)
                 {
                     if (!seriesComboBox.Items.Contains(defaultSeries))
                     {
@@ -109,7 +109,7 @@ namespace UFMT.UI
             else
             {
                 seriesComboBox.Items.Add("None");
-                foreach (string series in SkinAssetCreator.SeriesCodenames.Keys)
+                foreach (string series in AssetCreatorHelper.SeriesCodenames.Keys)
                 {
                     seriesComboBox.Items.Add(series);
                 }
@@ -550,7 +550,7 @@ namespace UFMT.UI
             if (c.Tag.ToString() == "series")
             {
                 string selectedSeries = seriesComboBox.SelectedItem.ToString();
-                if (selectedSeries != "None" && !SkinAssetCreator.SeriesCodenames.Keys.Contains(selectedSeries))
+                if (selectedSeries != "None" && !AssetCreatorHelper.SeriesCodenames.Keys.Contains(selectedSeries))
                 {
                     RemoveSeriesButton.Visibility = Visibility.Visible;
                 }

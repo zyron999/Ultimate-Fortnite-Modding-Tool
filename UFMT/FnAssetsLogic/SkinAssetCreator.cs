@@ -1,12 +1,8 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.VisualBasic;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text.Json.Serialization;
 using UAssetAPI;
 using UAssetAPI.ExportTypes;
 using UAssetAPI.PropertyTypes.Objects;
@@ -14,23 +10,88 @@ using UAssetAPI.PropertyTypes.Structs;
 using UAssetAPI.UnrealTypes;
 using UFMT.Core;
 using UFMT.UI;
+using UFMT.UnrealEngine;
 
 namespace UFMT.FnAssetsLogic
 {
-    internal static class SkinAssetCreator
+    internal class SkinAssetCreator
     {
-        public static Dictionary<string, string> SeriesCodenames = new(){ {"Dark Series", "CUBESeries"}, { "Star Wars Series", "ColumbusSeries" },
-        {"Icon Series", "CreatorCollabSeries"}, {"DC Series", "DCUSeries"}, {"Frozen Series", "FrozenSeries" }, {"Lava Series", "LavaSeries"},
-        {"Marvel Series", "MarvelSeries"}, {"Shadow Series", "ShadowSeries"},  {"Slurp Series", "SlurpSeries"},
-        {"Test Series", "FakeToken_FDS_Series"}, {"Anual Pass Series", "2020AnnualPassSeries"}};
+        private readonly string _codename;
+        private readonly string _rarity;
+        private readonly string _series;
+        private readonly string _name;
+        private readonly string _description;
+        private readonly string _smallIcon;
+        private readonly string _largeIcon;
+        private readonly string _cid;
+        private readonly string _gender;
+        private readonly ObservableCollection<Material> _materials;
+        private readonly List<CharacterPart> _characterParts;
+        private readonly string _outputFnGamePath;
+        private readonly string _outputContentPath;
+        private readonly string _outputSkinContentPath;
+        private readonly string _cookedAssetsPath;
+        private readonly string _cookedCharacterDirectory;
+        private readonly string _ueSkinsPackagePath;
+        private readonly FnVersion _fnVer;
+        private readonly UeVersion _ueVer;
+        private readonly string _lobbyAnimationPsa;
+        private readonly string _lobbyAnimationJson;
+        private readonly float _lobbyAnimationLength;
 
-        internal static void CopyFilesFromUe(string contentFolderPath, DirectoryInfo cookedCharacterDirectory, string cookedAssetsPath, string outputFnGamePath, 
-        string baseHeadPath, bool replaceCookedBaseHead, string fnVerNumber, string ueVersionName, string[] baseHeadFileNames)
+        internal SkinAssetCreator(
+            string codename,
+            string rarity,
+            string series,
+            string name,
+            string description,
+            string smallIcon,
+            string largeIcon,
+            string cid,
+            string gender,
+            ObservableCollection<Material> materials,
+            List<CharacterPart> characterParts,
+            string outputFnGamePath,
+            string cookedAssetsPath,
+            string ueSkinsPackagePath,
+            string ueSkinsOsPath,
+            FnVersion fnVer,
+            UeVersion ueVer,
+            string lobbyAnimationPsa,
+            string lobbyAnimationJson,
+            float lobbyAnimationLength)
         {
-            if (!Path.Exists(contentFolderPath)) Directory.CreateDirectory(contentFolderPath);
-            foreach (DirectoryInfo subFolder in cookedCharacterDirectory.GetDirectories("*", SearchOption.AllDirectories))
+            _codename = codename;
+            _rarity = rarity;
+            _series = series;
+            _name = name;
+            _description = description;
+            _smallIcon = smallIcon;
+            _largeIcon = largeIcon;
+            _cid = cid;
+            _gender = gender;
+            _materials = materials;
+            _characterParts = characterParts;
+            _outputFnGamePath = outputFnGamePath;
+            _outputContentPath = Path.Combine(outputFnGamePath, "Content");
+            _outputSkinContentPath = Path.Combine(_outputContentPath, ueSkinsOsPath, codename);
+            _cookedAssetsPath = cookedAssetsPath;
+            _cookedCharacterDirectory = Path.Combine(cookedAssetsPath, ueSkinsOsPath, codename);
+            _ueSkinsPackagePath = ueSkinsPackagePath;
+            _fnVer = fnVer;
+            _ueVer = ueVer;
+            _lobbyAnimationPsa = lobbyAnimationPsa;
+            _lobbyAnimationJson = lobbyAnimationJson;
+            _lobbyAnimationLength = lobbyAnimationLength;
+        }
+
+        private void CopyFilesFromUe()
+        {
+            Directory.CreateDirectory(_outputSkinContentPath);
+            foreach (DirectoryInfo subFolder in new DirectoryInfo(_cookedCharacterDirectory).GetDirectories("*", SearchOption.AllDirectories))
             {
-                string targetSubDir = subFolder.FullName.Replace(cookedCharacterDirectory.FullName, contentFolderPath);
+                string targetSubDir = Path.Combine(_outputSkinContentPath,
+                    Path.GetRelativePath(_cookedCharacterDirectory, subFolder.FullName));
                 Directory.CreateDirectory(targetSubDir);
 
                 foreach (FileInfo file in subFolder.GetFiles())
@@ -39,217 +100,196 @@ namespace UFMT.FnAssetsLogic
                 }
             }
 
-            string cookedBaseHeadPath = Path.Combine(cookedAssetsPath, "Base", "Head", "Skeleton");
-            if (fnVerNumber == "9.41") cookedBaseHeadPath = Path.Combine(cookedAssetsPath, "Modding", "Base_Head"); // 9.41 uses a different location for base head
+            string cookedBaseHeadPath = Path.Combine(_cookedAssetsPath, "Base", "Head", "Skeleton");
+            if (_fnVer.Name == "9.41")
+                cookedBaseHeadPath = Path.Combine(_cookedAssetsPath, "Modding", "Base_Head");
 
-            string outputBaseHeadPath = Path.Combine(outputFnGamePath, baseHeadPath);
+            string outputBaseHeadPath = Path.Combine(_outputFnGamePath, _ueVer.BaseHeadPath);
+            Directory.CreateDirectory(outputBaseHeadPath);
 
-            if (!Directory.Exists(outputBaseHeadPath)) Directory.CreateDirectory(outputBaseHeadPath);
-
-            if (replaceCookedBaseHead)
+            // Base head templates are selected by UE version, not FN version.
+            if (_ueVer.ReplaceCookedBaseHead)
             {
-                foreach (string fileName in baseHeadFileNames)
+                foreach (string fileName in _ueVer.BaseHeadFileNames)
                 {
-                    File.WriteAllBytes(Path.Combine(cookedBaseHeadPath, fileName), TemplateLoader.GetEmbeddedFile(ueVersionName, "CookedUeAssets.BaseHead", fileName));
-                    File.WriteAllBytes(Path.Combine(cookedBaseHeadPath, Path.ChangeExtension(fileName, ".uexp")), 
-                    TemplateLoader.GetEmbeddedFile(ueVersionName, "CookedUeAssets.BaseHead", Path.ChangeExtension(fileName, ".uexp")));
+                    File.WriteAllBytes(Path.Combine(cookedBaseHeadPath, fileName),
+                        TemplateLoader.GetEmbeddedFile(_ueVer.Name, "CookedUeAssets.BaseHead", fileName));
+                    string uexpName = Path.ChangeExtension(fileName, ".uexp");
+                    File.WriteAllBytes(Path.Combine(cookedBaseHeadPath, uexpName),
+                        TemplateLoader.GetEmbeddedFile(_ueVer.Name, "CookedUeAssets.BaseHead", uexpName));
                 }
-            } // Replace the files inside cooked ue folders
+            }
 
             foreach (string file in Directory.GetFiles(cookedBaseHeadPath))
             {
                 File.Copy(file, Path.Combine(outputBaseHeadPath, Path.GetFileName(file)), true);
             }
 
-            Log.Success($"Copied files from {cookedCharacterDirectory} to {contentFolderPath}");
-
+            Log.Success($"Copied files from {_cookedCharacterDirectory} to {_outputSkinContentPath}");
         }
 
-        internal static void CreateMaterials(string contentFolderPath, string codename, ObservableCollection<Material> materials, 
-        FnVersion fnVersion, EngineVersion uassetApiEngineVersion, string ueSkinsPackagePath)
+        private void CreateMaterials()
         {
-            string materialsPath = Path.Combine(contentFolderPath, "Materials");
-            foreach (Material material in materials)
+            string materialsPath = Path.Combine(_outputSkinContentPath, "Materials");
+            foreach (Material material in _materials)
             {
-                string uassetMaterialPath = Path.Combine(materialsPath, $"{material.Name}.uasset");
-                string uexpMaterialPath = Path.Combine(materialsPath, $"{material.Name}.uexp");
+                string uassetPath = Path.Combine(materialsPath, $"{material.Name}.uasset");
+                string templateName = !_fnVer.ManuallySwizzleMaterials && material.Swizzle
+                    ? "MiSwizzle.uasset" : "MiNoSwizzle.uasset";
 
-                byte[] materialUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "MiNoSwizzle.uasset");
-                byte[] materialUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "MiNoSwizzle.uexp");
-                if (!fnVersion.ManuallySwizzleMaterials && material.Swizzle)
+                AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", templateName, uassetPath, _fnVer, "material instance");
+
+                var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+                var importData = asset.Imports;
+                var export0 = (NormalExport)asset.Exports[0];
+                string fnTexturesPath = $"{_ueSkinsPackagePath}/{_codename}/Textures";
+
+                foreach (KeyValuePair<string, string> texType in new Dictionary<string, string>
                 {
-                    materialUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "MiSwizzle.uasset");
-                    materialUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "MiSwizzle.uexp");
+                    { "Diffuse", material.SelectedDiffuse },
+                    { "Mask", material.SelectedMask },
+                    { "Normal", material.SelectedNormal },
+                    { "Specular", material.SelectedSpecular }
+                })
+                {
+                    AssetCreatorHelper.ReplaceImportObjectName(importData, $"/Game/Textures/Default_{texType.Key}",
+                        $"{fnTexturesPath}/{texType.Value}", $"{texType.Key} texture path");
+                    AssetCreatorHelper.ReplaceImportObjectName(importData, $"Default_{texType.Key}",
+                        texType.Value, $"{texType.Key} texture name");
                 }
 
-                File.WriteAllBytes(Path.Combine(uassetMaterialPath), materialUassetBase64);
-                File.WriteAllBytes(Path.Combine(uexpMaterialPath), materialUexpBase64);
-                Log.Success($"Created material instance {material.Name}");
-                Console.WriteLine($"Editing {material.Name}");
-
-                var currentMi = new UAsset(uassetMaterialPath, uassetApiEngineVersion);
-                var miImportData = currentMi.Imports;
-                var miExportData = currentMi.Exports;
-                var miExport0 = (NormalExport)currentMi.Exports[0];
-                string fnTexturesPath = $"{ueSkinsPackagePath}/{codename}/Textures/";
-                miImportData[fnVersion.DiffusePathIndex].ObjectName.Value.Value = Path.Combine(fnTexturesPath, material.SelectedDiffuse);
-                Console.WriteLine($"Changed the diffuse texture path in {material.Name} to {Path.Combine(fnTexturesPath, material.SelectedDiffuse)}");
-                miImportData[fnVersion.DiffusePathIndex + 1].ObjectName.Value.Value = Path.Combine(fnTexturesPath, material.SelectedMask);
-                Console.WriteLine($"Changed the mask texture path in {material.Name} to {Path.Combine(fnTexturesPath, material.SelectedMask)}");
-                miImportData[fnVersion.DiffusePathIndex + 2].ObjectName.Value.Value = Path.Combine(fnTexturesPath, material.SelectedNormal);
-                Console.WriteLine($"Changed the normal texture path in {material.Name} to {Path.Combine(fnTexturesPath, material.SelectedNormal)}");
-                miImportData[fnVersion.DiffusePathIndex + 3].ObjectName.Value.Value = Path.Combine(fnTexturesPath, material.SelectedSpecular);
-                Console.WriteLine($"Changed the specular texture path in {material.Name} to {Path.Combine(fnTexturesPath, material.SelectedSpecular)}");
-                miImportData[fnVersion.DiffuseNameIndex].ObjectName.Value.Value = material.SelectedDiffuse;
-                Console.WriteLine($"Changed the diffuse texture in {material.Name} to {material.SelectedDiffuse}");
-                miImportData[fnVersion.DiffuseNameIndex + 1].ObjectName.Value.Value = material.SelectedMask;
-                Console.WriteLine($"Changed the mask texture in {material.Name} to {material.SelectedMask}");
-                miImportData[fnVersion.DiffuseNameIndex + 2].ObjectName.Value.Value = material.SelectedNormal;
-                Console.WriteLine($"Changed the normal texture in {material.Name} to {material.SelectedNormal}");
-                miImportData[fnVersion.DiffuseNameIndex + 3].ObjectName.Value.Value = material.SelectedSpecular;
-                Console.WriteLine($"Changed the specular texture in {material.Name} to {material.SelectedSpecular}");
-                miExportData[0].ObjectName.Value.Value = material.Name;
+                export0.ObjectName.Value.Value = material.Name;
 
                 if (material.UseSkinBoostColor)
                 {
-                    var vectorParamaterValues = (ArrayPropertyData)miExport0["VectorParameterValues"];
-                    var vectorParamaterValues2 = (StructPropertyData)vectorParamaterValues.Value[0];
-                    var parameterValue = (StructPropertyData)vectorParamaterValues2.Value[1];
+                    var vectorParameterValues = (ArrayPropertyData)export0["VectorParameterValues"];
+                    var vectorParameterValues2 = (StructPropertyData)vectorParameterValues.Value[0];
+                    var parameterValue = (StructPropertyData)vectorParameterValues2.Value[1];
                     var colors = (LinearColorPropertyData)parameterValue.Value[0];
 
                     colors.Value = new FLinearColor(material.SbcRed, material.SbcGreen, material.SbcBlue, material.SbcAlpha);
-
-                    Console.WriteLine($"Changed the skin boost color and exponent to {colors.Value.ToString()} in {material}");
+                    Console.WriteLine($"Changed the skin boost color and exponent to {colors.Value} in {material.Name}");
                 }
 
-                currentMi.Write(uassetMaterialPath);
+                asset.Write(uassetPath);
                 Log.Success($"Successfully edited {material.Name}.uasset and {material.Name}.uexp");
             }
         }
 
-        internal static void CreateCharacterParts(string contentFolderPath, string gender, string codename, List<CharacterPart> characterParts, 
-        FnVersion fnVersion, EngineVersion uassetApiEngineVersion, string ueSkinsPackagePath)
+        private bool CreateCharacterParts()
         {
             try
             {
-                string characterPartsPath = Path.Combine(contentFolderPath, "CharacterParts");
-                CharacterPart body = characterParts.FirstOrDefault(cp => cp.Type == "Body");
-                CharacterPart head = characterParts.FirstOrDefault(cp => cp.Type == "Head");
-                CharacterPart faceacc = characterParts.FirstOrDefault(cp => cp.Type == "Faceacc");
-                CharacterPart hat = characterParts.FirstOrDefault(cp => cp.Type == "Hat");
-                CharacterPart charm = characterParts.FirstOrDefault(cp => cp.Type == "Charm");
-                if (!Path.Exists(characterPartsPath)) Directory.CreateDirectory(characterPartsPath);
+                string characterPartsPath = Path.Combine(_outputSkinContentPath, "CharacterParts");
+                Directory.CreateDirectory(characterPartsPath);
 
-                body.UassetFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", $"CpBody{gender}.uasset");
-                body.UexpFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", $"CpBody{gender}.uexp");
-                head.UassetFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", $"CpHead{gender}.uasset");
-                head.UexpFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", $"CpHead{gender}.uexp");
-                if (faceacc != null)
+                if (!_characterParts.Any(cp => cp.Type == "Body") || !_characterParts.Any(cp => cp.Type == "Head"))
                 {
-                    faceacc.UassetFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", $"CpFaceAcc{gender}.uasset");
-                    faceacc.UexpFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", $"CpFaceAcc{gender}.uexp");
+                    Log.Error("The skin must have a Body and a Head character part!");
+                    return false;
                 }
 
-                if (hat != null)
+                // Preserve the template bytes stored in each CharacterPart.
+                foreach (CharacterPart cp in _characterParts)
                 {
-                    hat.UassetFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "CpHat.uasset");
-                    hat.UexpFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "CpHat.uexp");
+                    string templateName = cp.Type switch
+                    {
+                        "Body" => $"CpBody{_gender}",
+                        "Head" => $"CpHead{_gender}",
+                        "Faceacc" => $"CpFaceAcc{_gender}",
+                        "Hat" => "CpHat",
+                        "Charm" => "CpCharm",
+                        _ => throw new ArgumentException($"Unsupported character part type: {cp.Type}")
+                    };
+
+                    cp.UassetFile = TemplateLoader.GetEmbeddedFile(_fnVer.Name, "CookedUeAssets", $"{templateName}.uasset");
+                    cp.UexpFile = TemplateLoader.GetEmbeddedFile(_fnVer.Name, "CookedUeAssets", $"{templateName}.uexp");
                 }
 
-                if (charm != null)
+                foreach (CharacterPart cp in _characterParts)
                 {
-                    charm.UassetFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "CpCharm.uasset");
-                    charm.UexpFile = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "CpCharm.uexp");
-                }
-
-                foreach (CharacterPart cp in characterParts)
-                {
-                    Console.WriteLine($"Currently editing the {cp.Type} of the skin");
-                    string uassetPath = Path.Combine(characterPartsPath,
-                    $"CP_{cp.Type}_{codename}.uasset");
-                    string uexpPath = Path.Combine(characterPartsPath,
-                    $"CP_{cp.Type}_{codename}.uexp");
-
+                    string assetName = $"CP_{cp.Type}_{_codename}";
+                    string uassetPath = Path.Combine(characterPartsPath, $"{assetName}.uasset");
                     File.WriteAllBytes(uassetPath, cp.UassetFile);
-                    File.WriteAllBytes(uexpPath, cp.UexpFile);
+                    File.WriteAllBytes(Path.ChangeExtension(uassetPath, ".uexp"), cp.UexpFile);
+                    Console.WriteLine($"Currently editing the {cp.Type} of the skin");
 
-                    var currentCp = new UAsset(uassetPath, uassetApiEngineVersion);
-                    var cpExport0 = (NormalExport)currentCp.Exports[0];
-                    var cpExport1 = (NormalExport)currentCp.Exports[1];
-                    cpExport1.ObjectName.Value.Value = $"CP_{cp.Type}_{codename}";
+                    var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+                    var export0 = (NormalExport)asset.Exports[0];
+                    var export1 = (NormalExport)asset.Exports[1];
+                    export1.ObjectName.Value.Value = assetName;
+
                     if (cp.Type != "Hat")
                     {
                         string animBpPath;
                         if (cp.Type == "Head")
                         {
-                            if (fnVersion.Name == "9.41") animBpPath = "/Game/Modding/Base_Head/Base_Head_Modding_AnimBP.Base_Head_Modding_AnimBP_C";
-                            else animBpPath = "/Game/Base/Head/Skeleton/Base_Head_AnimBP.Base_Head_AnimBP_C";
+                            animBpPath = _fnVer.Name == "9.41"
+                                ? "/Game/Modding/Base_Head/Base_Head_Modding_AnimBP.Base_Head_Modding_AnimBP_C"
+                                : "/Game/Base/Head/Skeleton/Base_Head_AnimBP.Base_Head_AnimBP_C";
                         }
-                        else if (cp.Type == "Charm") animBpPath = "/Game/Accessories/FORT_Tails/Common/Fortnite_Base_Tail_AnimBP.Fortnite_Base_Tail_AnimBP_C";
-                        else animBpPath = $"{ueSkinsPackagePath}/{codename}/Meshes/{codename}_{cp.Type}_AnimBP.{codename}_{cp.Type}_AnimBP_C";
+                        else if (cp.Type == "Charm")
+                            animBpPath = "/Game/Accessories/FORT_Tails/Common/Fortnite_Base_Tail_AnimBP.Fortnite_Base_Tail_AnimBP_C";
+                        else
+                            animBpPath = $"{_ueSkinsPackagePath}/{_codename}/Meshes/{_codename}_{cp.Type}_AnimBP.{_codename}_{cp.Type}_AnimBP_C";
 
-                        var animBpData = (SoftObjectPropertyData)cpExport0["AnimClass"];
+                        // The fixed export indices identify the specific exports to edit.
+                        var animBpData = (SoftObjectPropertyData)export0["AnimClass"];
                         animBpData.Value.AssetPath.AssetName.Value.Value = animBpPath;
-
-                        Console.WriteLine($"Changed the Animation Blueprint in CP_{cp.Type}_{codename} to {animBpPath}");
+                        Console.WriteLine($"Changed the Animation Blueprint in {assetName} to {animBpPath}");
                     }
-                    var mesh = (SoftObjectPropertyData)cpExport1["SkeletalMesh"];
-                    mesh.Value.AssetPath.AssetName.Value.Value = $"{ueSkinsPackagePath}/{codename}/Meshes/{codename}_{cp.Type}.{codename}_{cp.Type}";
-                    Console.WriteLine($"Changed the Mesh in CP_{cp.Type}_{codename} to {ueSkinsPackagePath}/{codename}/Meshes/{codename}_{cp.Type}.{codename}_{cp.Type}");
 
-                    Console.WriteLine(uassetPath);
-                    currentCp.Write(uassetPath);
-                    Log.Success($"Successfully edited CP_{cp.Type}_{codename}.uasset and " +
-                    $"CP_{cp.Type}_{codename}.uexp");
+                    string meshPath = $"{_ueSkinsPackagePath}/{_codename}/Meshes/{_codename}_{cp.Type}.{_codename}_{cp.Type}";
+                    var mesh = (SoftObjectPropertyData)export1["SkeletalMesh"];
+                    mesh.Value.AssetPath.AssetName.Value.Value = meshPath;
+                    Console.WriteLine($"Changed the Mesh in {assetName} to {meshPath}");
+
+                    asset.Write(uassetPath);
+                    Log.Success($"Successfully edited {assetName}.uasset and {assetName}.uexp");
                 }
+                return true;
             }
             catch (Exception ex)
             {
                 Log.Error(ex.Message);
+                return false;
             }
         }
 
-        internal static bool CreateHeroSpecialization(string contentFolderPath, string codename, List<CharacterPart> characterParts, FnVersion fnVersion, 
-        EngineVersion uassetApiEngineVersion, string ueSkinsPackagePath)
+        private bool CreateHeroSpecialization()
         {
-            IEnumerable<string> characterPartTypes = characterParts.Select(cp => cp.Type);
-            if (characterParts.Count < 2)
+            if (_characterParts.Count < 2)
             {
                 Log.Error("The skin has less than 2 character parts!");
                 return false;
             }
 
-            byte[] hsUasset = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "HsBodyHead.uasset");
-            byte[] hsUexp = hsUexp = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "HsBodyHead.uexp");
+            string uassetPath = Path.Combine(_outputSkinContentPath, $"HS_{_codename}.uasset");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", "HsBodyHead.uasset", uassetPath, _fnVer, "hero specialization");
 
-            File.WriteAllBytes(Path.Combine(contentFolderPath, $"HS_{codename}.uasset"), hsUasset);
-            File.WriteAllBytes(Path.Combine(contentFolderPath, $"HS_{codename}.uexp"), hsUexp);
-
-            Console.WriteLine("Editing the HS");
-
-            var currentHs = new UAsset(Path.Combine(contentFolderPath, $"HS_{codename}.uasset"), uassetApiEngineVersion);
+            var currentHs = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
             var hsExport0 = (NormalExport)currentHs.Exports[0];
             var characterPartsArray = (ArrayPropertyData)hsExport0["CharacterParts"];
             var headCp = (SoftObjectPropertyData)characterPartsArray.Value[0];
             var bodyCp = (SoftObjectPropertyData)characterPartsArray.Value[1];
             headCp.Value.AssetPath.AssetName.Value.Value =
-            $"{ueSkinsPackagePath}/{codename}/CharacterParts/CP_Head_{codename}.CP_Head_{codename}";
-            Console.WriteLine($"Changed the Head Character Part path in HS_{codename} to " +
-            $"{ueSkinsPackagePath}/{codename}/CharacterParts/CP_Head_{codename}.CP_Head_{codename}");
+            $"{_ueSkinsPackagePath}/{_codename}/CharacterParts/CP_Head_{_codename}.CP_Head_{_codename}";
+            Console.WriteLine($"Changed the Head Character Part path in HS_{_codename} to " +
+            $"{_ueSkinsPackagePath}/{_codename}/CharacterParts/CP_Head_{_codename}.CP_Head_{_codename}");
 
             bodyCp.Value.AssetPath.AssetName.Value.Value =
-            $"{ueSkinsPackagePath}/{codename}/CharacterParts/CP_Body_{codename}.CP_Body_{codename}";
-            Console.WriteLine($"Changed the Body Character Part path in HS_{codename} to " +
-            $"{ueSkinsPackagePath}/{codename}/CharacterParts/CP_Body_{codename}.CP_Body_{codename}");
+            $"{_ueSkinsPackagePath}/{_codename}/CharacterParts/CP_Body_{_codename}.CP_Body_{_codename}";
+            Console.WriteLine($"Changed the Body Character Part path in HS_{_codename} to " +
+            $"{_ueSkinsPackagePath}/{_codename}/CharacterParts/CP_Body_{_codename}.CP_Body_{_codename}");
 
 
-            foreach (var cp in characterParts.Where(cp => cp.Type != "Body" && cp.Type != "Head"))
+            int newCpIndex = 2;
+            foreach (var cp in _characterParts.Where(cp => cp.Type != "Body" && cp.Type != "Head"))
             {
-                int newCpIndex = 2;
                 var assetPath = new FTopLevelAssetPath(
                 FName.FromString(currentHs, null),
-                FName.FromString(currentHs, $"{ueSkinsPackagePath}/{codename}/CharacterParts/CP_{cp.Type}_{codename}.CP_{cp.Type}_{codename}")
-);
+                FName.FromString(currentHs, $"{_ueSkinsPackagePath}/{_codename}/CharacterParts/CP_{cp.Type}_{_codename}.CP_{cp.Type}_{_codename}")
+                );
 
                 var newPath = new FSoftObjectPath(assetPath, new FString(null));
                 var newProp = new SoftObjectPropertyData(FName.FromString(currentHs, $"{newCpIndex}"))
@@ -261,47 +301,44 @@ namespace UFMT.FnAssetsLogic
                 characterPartsArray.Value = characterPartsArray.Value.Append(newProp).ToArray();
             }
 
-            hsExport0.ObjectName.Value.Value = $"HS_{codename}";
+            hsExport0.ObjectName.Value.Value = $"HS_{_codename}";
 
-            currentHs.Write(Path.Combine(contentFolderPath, $"HS_{codename}.uasset"));
-            Log.Success($"Successfully edited HS_{codename}.uasset and HS_{codename}.uexp");
+            currentHs.Write(uassetPath);
+            Log.Success($"Successfully edited HS_{_codename}.uasset and HS_{_codename}.uexp");
             return true;
         }
 
-        internal static void CreateLobbyAnimationMontage(string contentFolderPath, string codename, string lobbyAnimationPsa, string lobbyAnimationJson, float lobbyAnimationLength, 
-        FnVersion fnVersion, EngineVersion uassetApiEngineVersion, string ueSkinsPackagePath)
+        private void CreateLobbyAnimationMontage()
         {
-            if (string.IsNullOrEmpty(lobbyAnimationPsa)) return;
-            string idleAnimationUassetPath = Path.Combine(contentFolderPath, "Animations", $"{codename}_Idle_Montage.uasset");
-            string idleAnimationUexpPath = Path.Combine(contentFolderPath, "Animations", $"{codename}_Idle_Montage.uexp");
+            if (string.IsNullOrEmpty(_lobbyAnimationPsa)) return;
+            string idleAnimationUassetPath = Path.Combine(_outputSkinContentPath, "Animations", $"{_codename}_Idle_Montage.uasset");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", "IdleMontage.uasset",
+                idleAnimationUassetPath, _fnVer, "lobby animation montage");
 
-            File.WriteAllBytes(idleAnimationUassetPath, TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "IdleMontage.uasset"));
-            File.WriteAllBytes(idleAnimationUexpPath, TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "IdleMontage.uexp"));
-
-            var currentIdleAnimation = new UAsset(idleAnimationUassetPath, uassetApiEngineVersion);
-            Console.WriteLine($"Editing {codename}_Idle_Montage.uasset");
+            var currentIdleAnimation = new UAsset(idleAnimationUassetPath, _ueVer.UassetApiEngineVer);
+            Console.WriteLine($"Editing {_codename}_Idle_Montage.uasset");
 
             var idleAnimationImport = currentIdleAnimation.Imports;
             var idleAnimationExport0 = (NormalExport)currentIdleAnimation.Exports[0];
 
-            idleAnimationExport0.ObjectName.Value.Value = $"{codename}_Idle_Montage";
-            idleAnimationImport[1].ObjectName.Value.Value = $"{codename}_Lobby_Animation";
+            idleAnimationExport0.ObjectName.Value.Value = $"{_codename}_Idle_Montage";
+            idleAnimationImport[1].ObjectName.Value.Value = $"{_codename}_Lobby_Animation";
             idleAnimationImport[1].ObjectName.Number = 0;
-            Console.WriteLine($"Changed the animation name in {codename}_Idle_Montage to {codename}_Lobby_Animation");
-            idleAnimationImport[3].ObjectName.Value.Value = $"{ueSkinsPackagePath}/{codename}/Animations/{codename}_Lobby_Animation";
+            Console.WriteLine($"Changed the animation name in {_codename}_Idle_Montage to {_codename}_Lobby_Animation");
+            idleAnimationImport[3].ObjectName.Value.Value = $"{_ueSkinsPackagePath}/{_codename}/Animations/{_codename}_Lobby_Animation";
             idleAnimationImport[3].ObjectName.Number = 0;
-            Console.WriteLine($"Changed the animation path in {codename}_Idle_Montage to {ueSkinsPackagePath}/{codename}/Animations/{codename}_Lobby_Animation");
+            Console.WriteLine($"Changed the animation path in {_codename}_Idle_Montage to {_ueSkinsPackagePath}/{_codename}/Animations/{_codename}_Lobby_Animation");
 
             var slotAnimTracks = (ArrayPropertyData)idleAnimationExport0["SlotAnimTracks"];
             var slotAnimTracks2 = (StructPropertyData)slotAnimTracks.Value[0];
-            var AnimTrack = (StructPropertyData)slotAnimTracks2.Value[1];
-            var AnimSegments = (ArrayPropertyData)AnimTrack.Value[0];
-            var AnimSegments2 = (StructPropertyData)AnimSegments.Value[0];
-            var AnimEndTime = (FloatPropertyData)AnimSegments2.Value[3];
-            AnimEndTime.Value = (float)Math.Round(lobbyAnimationLength, 5);
-            Console.WriteLine($"Changed the animation length in {codename}_Idle_Montage to {Math.Round(lobbyAnimationLength, 5)}");
+            var animTrack = (StructPropertyData)slotAnimTracks2.Value[1];
+            var animSegments = (ArrayPropertyData)animTrack.Value[0];
+            var animSegments2 = (StructPropertyData)animSegments.Value[0];
+            var animEndTime = (FloatPropertyData)animSegments2.Value[3];
+            animEndTime.Value = (float)Math.Round(_lobbyAnimationLength, 5);
+            Console.WriteLine($"Changed the animation length in {_codename}_Idle_Montage to {Math.Round(_lobbyAnimationLength, 5)}");
 
-            if (string.IsNullOrEmpty(lobbyAnimationJson)) 
+            if (string.IsNullOrEmpty(_lobbyAnimationJson)) 
             {
                 // Remove DisableFaceOverride if no .json is provided since there is no way to get the animation's facial animations
                 var rawCurveData = (StructPropertyData)idleAnimationExport0["RawCurveData"];
@@ -311,105 +348,106 @@ namespace UFMT.FnAssetsLogic
                 floatCurves.Value = curveList.ToArray();
             }
             currentIdleAnimation.Write(idleAnimationUassetPath);
-            Log.Success($"Successfully edited {codename}_Idle_Montage.uasset");
+            Log.Success($"Successfully edited {_codename}_Idle_Montage.uasset");
         }
 
-        internal static void CreateHero(string contentFolderPath, string codename, string gender, string smallIcon, string largeIcon, FnVersion fnVersion, 
-        EngineVersion uassetApiEngineVersion, string ueSkinsPackagePath)
+        private void CreateHero()
         {
-            Console.WriteLine("Editing HID...");
-            string hidUassetPath = Path.Combine(contentFolderPath, $"HID_{codename}.uasset");
-            string hidUexpPath = Path.Combine(contentFolderPath, $"HID_{codename}.uexp");
-            File.WriteAllBytes(hidUassetPath, TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", gender == "Male" ? "HidMale.uasset" : "HidFemale.uasset"));
-            File.WriteAllBytes(hidUexpPath, TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", gender == "Male" ? "HidMale.uexp" : "HidFemale.uexp"));
+            string assetName = $"HID_{_codename}";
+            string uassetPath = Path.Combine(_outputSkinContentPath, $"{assetName}.uasset");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", _gender == "Male" ? "HidMale.uasset" : "HidFemale.uasset",
+                uassetPath, _fnVer, "hero");
 
-            var currentHid = new UAsset(hidUassetPath, uassetApiEngineVersion);
-            var hidExport0 = (NormalExport)currentHid.Exports[0];
+            var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+            var exportData = asset.Exports;
+            var export0 = (NormalExport)exportData[0];
+            export0.ObjectName.Value.Value = assetName;
 
-            hidExport0.ObjectName.Value.Value = $"HID_{codename}";
-            var hidSmallIcon = (SoftObjectPropertyData)hidExport0["SmallPreviewImage"];
-            var hidLargeIcon = (SoftObjectPropertyData)hidExport0["LargePreviewImage"];
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "SmallPreviewImage",
+                $"{_ueSkinsPackagePath}/{_codename}/Textures/{_smallIcon}.{_smallIcon}");
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "LargePreviewImage",
+                $"{_ueSkinsPackagePath}/{_codename}/Textures/{_largeIcon}.{_largeIcon}");
 
-            hidSmallIcon.Value.AssetPath.AssetName.Value.Value = $"{ueSkinsPackagePath}/{codename}/Textures/{smallIcon}.{smallIcon}";
-            Console.WriteLine($"Changed the Small Icon path in HID_{codename} to {ueSkinsPackagePath}/{codename}/Textures/{smallIcon}.{smallIcon}");
-            hidLargeIcon.Value.AssetPath.AssetName.Value.Value = $"{ueSkinsPackagePath}/{codename}/Textures/{largeIcon}.{largeIcon}";
-            Console.WriteLine($"Changed the Large Icon path in HID_{codename} to {ueSkinsPackagePath}/{codename}/Textures/{largeIcon}.{largeIcon}");
+            var specializationsArray = (ArrayPropertyData)export0["Specializations"];
+            var specialization = (SoftObjectPropertyData)specializationsArray.Value[0];
+            specialization.Value.AssetPath.AssetName.Value.Value = $"{_ueSkinsPackagePath}/{_codename}/HS_{_codename}.HS_{_codename}";
+            Console.WriteLine($"Changed the Hero Specialization path in {assetName} to {specialization.Value.AssetPath.AssetName.Value.Value}");
 
-            var hidSpecializationsArray = (ArrayPropertyData)hidExport0["Specializations"];
-            var hidSpecialization = (SoftObjectPropertyData)hidSpecializationsArray.Value[0];
-            hidSpecialization.Value.AssetPath.AssetName.Value.Value = $"{ueSkinsPackagePath}/{codename}/HS_{codename}.HS_{codename}";
-            Console.WriteLine($"Changed the Hero Specialization path in HID_{codename} to {ueSkinsPackagePath}/{codename}/HS_{codename}.HS_{codename}");
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "FrontendAnimMontageIdleOverride",
+                $"{_ueSkinsPackagePath}/{_codename}/Animations/{_codename}_Idle_Montage.{_codename}_Idle_Montage");
 
-            var idleMontage = (SoftObjectPropertyData)hidExport0["FrontendAnimMontageIdleOverride"];
-            idleMontage.Value.AssetPath.AssetName.Value.Value = $"{ueSkinsPackagePath}/{codename}/Animations/{codename}_Idle_Montage.{codename}_Idle_Montage";
-
-            currentHid.Write(hidUassetPath);
-            Log.Success($"Successfully edited HID_{codename}.uasset and HID_{codename}.uexp");
-
+            asset.Write(uassetPath);
+            Log.Success($"Successfully edited {assetName}.uasset and {assetName}.uexp");
         }
 
-        internal static void CreateCharacter(string outputFnGamePath, string cid, string codename, string name, string description, 
-        string skinRarity, string series, FnVersion fnVersion, EngineVersion uassetApiEngineVersion, string ueSkinsPackagePath)
+        private void CreateCharacter()
         {
-            Console.WriteLine($"Editing {cid}.uasset");
-            string cidPath = Path.Combine(outputFnGamePath, "Content", "Athena", "Items",
-            "Cosmetics", "Characters");
-            if (!Path.Exists(cidPath)) Directory.CreateDirectory(cidPath);
-            string cidUassetPath = Path.Combine(cidPath, $"{cid}.uasset");
-            string cidUexpPath = Path.Combine(cidPath, $"{cid}.uexp");
-            File.WriteAllBytes(cidUassetPath, TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "Cid.uasset"));
-            File.WriteAllBytes(cidUexpPath, TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "Cid.uexp"));
+            string cidPath = Path.Combine(_outputContentPath, "Athena", "Items", "Cosmetics", "Characters");
+            string uassetPath = Path.Combine(cidPath, $"{_cid}.uasset");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", "Cid.uasset", uassetPath, _fnVer, "CID");
 
-            var currentCid = new UAsset(cidUassetPath, uassetApiEngineVersion);
-            var cidExport0 = (NormalExport)currentCid.Exports[0];
-            var cidImport = currentCid.Imports;
-            cidImport[fnVersion.HidNameIndex].ObjectName.Value.Value = $"HID_{codename}";
-            Console.WriteLine($"Changed the Hero Id in {cid} to HID_{codename}");
-            cidImport[fnVersion.HidPathIndex].ObjectName.Value.Value = $"{ueSkinsPackagePath}/{codename}/HID_{codename}";
-            Console.WriteLine($"Changed the Hero Id path in {cid} to " +
-            $"{ueSkinsPackagePath}/{codename}/HID_{codename}");
+            var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+            var exportData = asset.Exports;
+            var importData = asset.Imports;
+            exportData[0].ObjectName.Value.Value = _cid;
 
-            cidExport0.ObjectName.Value.Value = cid;
-            var rarity = (EnumPropertyData)cidExport0["Rarity"];
-            rarity.Value.Value.Value = $"EFortRarity::{skinRarity}";
+            // CID templates use one of these two hero imports depending on the FN version
+            string[] heroTemplateNames =
+            [
+                "HID_400_Athena_Commando_M_AshtonSaltLake",
+                "HID_631_Athena_Commando_M_GalileoKayak"
+            ];
 
-            if (skinRarity == "Uncommon") cidExport0.Data.RemoveAt(1); //Removes the rarity property since no rarity is equal to uncommon in fn
-            else if (skinRarity == "Unattainable (Impossible T7)") rarity.Value.Value.Value = $"EFortRarity::Unattainable";
-            if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && skinRarity != "Uncommon")
-            {
-                string rarityCodename = "";
-                if (skinRarity == "Common") rarityCodename = "Handmade";
-                else if (skinRarity == "Rare") rarityCodename = "Sturdy";
-                else if (skinRarity == "Epic") rarityCodename = "Quality";
-                else if (skinRarity == "Legendary") rarityCodename = "Fine";
-                else if (skinRarity == "Mythic") rarityCodename = "Elegant";
-                else if (skinRarity == "Transcendent") rarityCodename = "Masterwork";
-                else if (skinRarity == "Unattainable (Impossible T7)") rarityCodename = "Epic";
-                rarity.Value.Value.Value = $"EFortRarity::{rarityCodename}";
-            }
+            string heroTemplateName = heroTemplateNames.FirstOrDefault(heroName =>
+                importData.Any(import => import.ObjectName.Value.Value == heroName) &&
+                importData.Any(import => import.ObjectName.Value.Value == $"/Game/Athena/Heroes/{heroName}"));
 
-            Console.WriteLine($"Changed the Rarity in {cid} to {skinRarity}");
-            ((TextPropertyData)cidExport0["DisplayName"]).CultureInvariantString.Value = name;
-            Console.WriteLine($"Changed the DisplayName in {cid} to {name}");
-            ((TextPropertyData)cidExport0["Description"]).CultureInvariantString.Value = description;
-            Console.WriteLine($"Changed the Description in {cid} to {description}");
-            string displayNameKey = Guid.NewGuid().ToString("N").ToUpper(); //Generates a new key for the display name since multiple display names can't use the same key
-            string descriptionKey = Guid.NewGuid().ToString("N").ToUpper();
-            ((TextPropertyData)cidExport0["DisplayName"]).Value.Value = displayNameKey;
-            ((TextPropertyData)cidExport0["Description"]).Value.Value = descriptionKey;
-            cidExport0.Data.RemoveAt(skinRarity == "Uncommon" ? 4 : 5); //Removes gameplay tags
+            if (heroTemplateName == null)
+                throw new InvalidDataException("Could not find either supported hero import pair in the CID template.");
 
-            if (series == "None") cidExport0.Data.RemoveAt(skinRarity == "Uncommon" ? 5 : 6);
+            AssetCreatorHelper.ReplaceImportObjectName(importData, heroTemplateName, $"HID_{_codename}", "HID name");
+            AssetCreatorHelper.ReplaceImportObjectName(importData, $"/Game/Athena/Heroes/{heroTemplateName}",
+                $"{_ueSkinsPackagePath}/{_codename}/HID_{_codename}", "HID path");
+
+            if (_rarity == "Uncommon")
+                AssetCreatorHelper.RemovePropertyInExportByPropertyName(exportData, "Rarity");
             else
             {
-                string seriesCodename = SeriesCodenames.GetValueOrDefault(series) ?? series;
-                cidImport[3].ObjectName.Value.Value = seriesCodename;
-                cidImport[5].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
-                Console.WriteLine($"Changed the Series in {cid} to {series}");
+                string rarityCodename = _rarity == "Unattainable (Impossible T7)" ? "Unattainable" : _rarity;
+                if (_fnVer.Name == "8.51" || _fnVer.Name == "9.10" || _fnVer.Name == "9.41")
+                    rarityCodename = AssetCreatorHelper.RarityCodenames.GetValueOrDefault(_rarity);
+
+                AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "Rarity", $"EFortRarity::{rarityCodename}");
             }
 
-            currentCid.Write(cidUassetPath);
-            Log.Success($"Successfully edited {cid}.uasset");
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "DisplayName", _name);
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "Description", _description);
+            AssetCreatorHelper.RemovePropertyInExportByPropertyName(exportData, "GameplayTags");
+
+            if (_series == "None")
+                AssetCreatorHelper.RemovePropertyInExportByPropertyName(exportData, "Series");
+            else
+            {
+                string seriesCodename = AssetCreatorHelper.SeriesCodenames.GetValueOrDefault(_series) ?? _series;
+                importData[3].ObjectName.Value.Value = seriesCodename;
+                importData[5].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
+                Console.WriteLine($"Changed the Series in {_cid} to {_series}");
+            }
+
+            asset.Write(uassetPath);
+            Log.Success($"Successfully edited {_cid}.uasset");
+        }
+
+        internal bool CreateRequiredAssets()
+        {
+            CopyFilesFromUe();
+            if (!CreateCharacterParts()) return false;
+            CreateMaterials();
+            if (!CreateHeroSpecialization()) return false;
+            CreateLobbyAnimationMontage();
+            CreateHero();
+            CreateCharacter();
+            return true;
         }
     }
 }

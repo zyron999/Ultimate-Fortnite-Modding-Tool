@@ -13,10 +13,6 @@ namespace UFMT.FnAssetsLogic
     public record class FnVersion
     {
         public bool ManuallySwizzleMaterials = false;
-        public int DiffusePathIndex = 4;
-        public int DiffuseNameIndex = 9;
-        public int HidNameIndex = 2;
-        public int HidPathIndex = 4;
         public int IntroSoundWaveAssetPtrIndex = 4;
         public int LoopingSoundWaveAssetPtrIndex = 3;
         public bool ChangeScInWid = false;
@@ -28,8 +24,6 @@ namespace UFMT.FnAssetsLogic
     {
         public static FnVersion v14_30 = new FnVersion()
         {
-            DiffusePathIndex = 5,
-            DiffuseNameIndex = 18,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
             UseCustomScytheAnims = false,
@@ -39,8 +33,6 @@ namespace UFMT.FnAssetsLogic
         public static FnVersion v13_40 = new FnVersion()
         {
             ManuallySwizzleMaterials = true,
-            DiffusePathIndex = 37,
-            DiffuseNameIndex = 160,
             IntroSoundWaveAssetPtrIndex = 3,
             LoopingSoundWaveAssetPtrIndex = 4,
             Name = "13.40"

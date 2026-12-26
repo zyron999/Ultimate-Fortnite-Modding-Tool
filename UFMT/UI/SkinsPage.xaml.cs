@@ -98,7 +98,7 @@ namespace UFMT.UI
                     seriesComboBox.Items.Insert(0, "None");
                     Log.Warning("Failed to find 'None' in Settings JSON; added it automatically.");
                 }
-                foreach (string defaultSeries in SkinAssetCreator.SeriesCodenames.Keys)
+                foreach (string defaultSeries in AssetCreatorHelper.SeriesCodenames.Keys)
                 {
                     if (!seriesComboBox.Items.Contains(defaultSeries))
                     {
@@ -116,7 +116,7 @@ namespace UFMT.UI
             else
             {
                 seriesComboBox.Items.Add("None");
-                foreach (string series in SkinAssetCreator.SeriesCodenames.Keys)
+                foreach (string series in AssetCreatorHelper.SeriesCodenames.Keys)
                 {
                     seriesComboBox.Items.Add(series);
                 }
@@ -395,26 +395,16 @@ namespace UFMT.UI
             AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, ueVer.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath,
             uePickaxesPackagePath, exportSkin.Path);
 
-            DirectoryInfo cookedCharacterDirectory = new DirectoryInfo(
-            Path.Combine(cookedAssetsPath, ueSkinsOsPath, exportSkin.Codename));
-            string contentFolderPath = Path.Combine(outputFnGamePath, "Content", ueSkinsOsPath, exportSkin.Codename);
+            SkinAssetCreator assetCreator = new SkinAssetCreator(
+            exportSkin.Codename, exportSkin.Rarity, exportSkin.Series,
+            exportSkin.Name, exportSkin.Description, exportSkin.SmallIcon,
+            exportSkin.LargeIcon, exportSkin.CID, exportSkin.Gender,
+            exportSkin.Materials, exportSkin.CharacterParts, outputFnGamePath,
+            cookedAssetsPath, ueSkinsPackagePath, ueSkinsOsPath,
+            fnVer, ueVer, exportSkin.LobbyAnimationPsa,
+            exportSkin.LobbyAnimationJson, exportSkin.LobbyAnimationLength);
 
-            SkinAssetCreator.CopyFilesFromUe(contentFolderPath, cookedCharacterDirectory, cookedAssetsPath, outputFnGamePath, ueVer.BaseHeadPath, ueVer.ReplaceCookedBaseHead,
-            fnVer.Name, ueVer.Name, ueVer.BaseHeadFileNames);
-
-            SkinAssetCreator.CreateCharacterParts(contentFolderPath, exportSkin.Gender, exportSkin.Codename, exportSkin.CharacterParts, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath);
-
-            SkinAssetCreator.CreateMaterials(contentFolderPath, exportSkin.Codename, exportSkin.Materials, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath);
-
-            if (!SkinAssetCreator.CreateHeroSpecialization(contentFolderPath, exportSkin.Codename, exportSkin.CharacterParts, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath)) return;
-
-            SkinAssetCreator.CreateLobbyAnimationMontage(contentFolderPath, exportSkin.Codename, exportSkin.LobbyAnimationPsa, exportSkin.LobbyAnimationJson,
-            exportSkin.LobbyAnimationLength, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath);
-
-            SkinAssetCreator.CreateHero(contentFolderPath, exportSkin.Codename, exportSkin.Gender, exportSkin.SmallIcon, exportSkin.LargeIcon, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath);
-
-            SkinAssetCreator.CreateCharacter(outputFnGamePath, exportSkin.CID, exportSkin.Codename, exportSkin.Name, exportSkin.Description, exportSkin.Rarity,
-            exportSkin.Series, fnVer, ueVer.UassetApiEngineVer, ueSkinsPackagePath);
+            if (!assetCreator.CreateRequiredAssets()) return;
 
             U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportSkin.Codename}.pak"));
             Log.Success("Your custom skin is ready! Check the output folder");
@@ -609,7 +599,7 @@ namespace UFMT.UI
             if (c.Tag.ToString() == "series")
             {
                 string selectedSeries = seriesComboBox.SelectedItem.ToString();
-                if (selectedSeries != "None" && !SkinAssetCreator.SeriesCodenames.Keys.Contains(selectedSeries))
+                if (selectedSeries != "None" && !AssetCreatorHelper.SeriesCodenames.Keys.Contains(selectedSeries))
                 {
                     RemoveSeriesButton.Visibility = Visibility.Visible;
                 }
