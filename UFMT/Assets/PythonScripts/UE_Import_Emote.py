@@ -34,15 +34,6 @@ icons_destination_path  = "{}/{}/UI".format(package_path, code_name)
 
 unreal.EditorAssetLibrary.load_asset("/Game/CID_Template")
 
-def delete_directory_if_exists(path):
-    if unreal.EditorAssetLibrary.does_directory_exist(path):
-        unreal.EditorAssetLibrary.delete_directory(path)
-        unreal.log("Deleted existing directory: {}".format(path))
-
-delete_directory_if_exists(animations_destination_path)
-delete_directory_if_exists(sounds_destination_path)
-delete_directory_if_exists(icons_destination_path)
-
 unreal.SystemLibrary.collect_garbage()
 
 def create_fake_eid():

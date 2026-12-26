@@ -14,8 +14,11 @@ namespace UFMT.UnrealEngine
         private static string SkinPythonScriptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "UE_Import_Skin.py").Replace("\\", "/");
         private static string EmotePythonScriptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "UE_Import_Emote.py").Replace("\\", "/");
         private static string PickaxePythonScriptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "UE_Import_Pickaxe.py").Replace("\\", "/");
-        internal static async Task LaunchUnreal(string unrealDataInJsonString, string ueProjectPath, string ueExecutablePath, string cosmeticType)
+        internal static async Task LaunchUnreal(string unrealDataInJsonString, string ueProjectPath, string ueExecutablePath, string cosmeticType, 
+        string rawCosmeticUePath)
         {
+            if (Directory.Exists(rawCosmeticUePath)) Directory.Delete(rawCosmeticUePath, true);
+
             string tempJsonPath = Path.Combine(Path.GetTempPath(), "ue_import_data.json");
             File.WriteAllText(tempJsonPath, unrealDataInJsonString, new System.Text.UTF8Encoding(false));
 

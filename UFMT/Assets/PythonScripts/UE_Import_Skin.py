@@ -40,18 +40,6 @@ mi_destination_path  = "{}/{}/Materials".format(ue_skins_package_path, code_name
 EXISTING_SKELETON_PATH = None
 unreal.EditorAssetLibrary.load_asset("/Game/CID_Template")
 
-
-def delete_directory_if_exists(path):
-    if unreal.EditorAssetLibrary.does_directory_exist(path):
-        unreal.EditorAssetLibrary.delete_directory(path)
-        unreal.log("Deleted existing directory: {}".format(path))
-
-
-delete_directory_if_exists(fbx_destination_path)
-delete_directory_if_exists(tex_destination_path)
-delete_directory_if_exists(mi_destination_path)
-
-
 def import_fbx(fbx_path, asset_name, use_base_head = False, use_hat_skeleton = False, use_charm_skeleton = False):
     skel_data = unreal.FbxSkeletalMeshImportData()
     skel_data.set_editor_property("import_content_type", unreal.FBXImportContentType.FBXICT_ALL)

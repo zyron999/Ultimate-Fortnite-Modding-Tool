@@ -346,8 +346,8 @@ namespace UFMT.UI
             if (fnVer.ManuallySwizzleMaterials) success = (TextureSwizzler.SwizzleSpecularTextures(exportSkin.TexturesPath, exportSkin.Materials.Select(mat => mat.SelectedSpecular).ToArray()));
             if (!success) return;
 
-            string cookedAssetsPath = Path.Combine(Path.GetDirectoryName(App.Settings.UeProjectPath),
-            "Saved", "Cooked", "WindowsNoEditor", Path.GetFileNameWithoutExtension(App.Settings.UeProjectPath), "Content");
+            string cookedAssetsPath = Path.Combine(Path.GetDirectoryName(ueProjectPath),
+            "Saved", "Cooked", "WindowsNoEditor", Path.GetFileNameWithoutExtension(ueProjectPath), "Content");
             string ueSkinsOsPath = ueSkinsPackagePath.Substring(6, ueSkinsPackagePath.Length - 6).Replace("/", "\\"); //Remove /Game/ at the start and replace / with \
             string pluginPath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Plugins", "PhysicsImporter");
             string physicsImporterPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", $"PhysicsImporter_{ueVer.Name}.zip");
@@ -370,7 +370,10 @@ namespace UFMT.UI
             exportSkin.Gender, exportSkin.Codename, exportSkin.CID, ueSkinsPackagePath);
             if (unrealData == null) return;
             string jsonString = JsonSerializer.Serialize(unrealData, AppJsonContext.Default.UnrealExportSkinData);
-            await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "skin");
+
+            string rawSkinUeContentPath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Content", ueSkinsOsPath, exportSkin.Codename);
+
+            await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "skin", rawSkinUeContentPath);
 
             if (!SkinValidator.ValidateAfterUeImport(ueProjectPath, ueSkinsOsPath, exportSkin.Codename, unrealData.DiffuseTextures, unrealData.MaskTextures, unrealData.NormalTextures,
             unrealData.SpecularTextures, unrealData.Materials, unrealData.MeshNames, exportSkin.SmallIcon, exportSkin.LargeIcon, exportSkin.LobbyAnimationFbx, exportSkin.CID))

@@ -470,7 +470,9 @@ namespace UFMT.UI
 
                 string jsonString = System.Text.Json.JsonSerializer.Serialize(unrealData, AppJsonContext.Default.UnrealExportEmoteData);
 
-                await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "emote");
+                string rawEmoteUeContentPath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Content", ueEmotesOsPath, exportEmote.Codename);
+
+                await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "emote", rawEmoteUeContentPath);
 
                 if (!EmoteValidator.ValidateAfterUeImport(ueProjectPath, ueEmotesOsPath, exportEmote.Codename, exportEmote.SmallIcon, exportEmote.LargeIcon, exportEmote.EID, emoteUsesIntro))
                 {

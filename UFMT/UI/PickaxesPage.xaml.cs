@@ -336,7 +336,9 @@ namespace UFMT.UI
                 currentUeVersion.BaseHeadFileNames, pluginPath, physicsImporterPath)) return;
 
                 string jsonString = JsonSerializer.Serialize(unrealData, AppJsonContext.Default.UnrealExportPickaxeData);
-                await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "pickaxe");
+                string rawPickaxeUeContentPath = Path.Combine(Path.GetDirectoryName(ueProjectPath), "Content", uePickaxesOsPath, exportPickaxe.Codename);
+
+                await UnrealProcessRunner.LaunchUnreal(jsonString, ueProjectPath, ueExecutablePath, "pickaxe", rawPickaxeUeContentPath);
                 if (!PickaxeValidator.ValidateAfterUeProcess(ueProjectPath, uePickaxesOsPath, exportPickaxe.Codename, unrealData.DiffuseTexturePaths, unrealData.MaskTexturePaths,
                 unrealData.NormalTexturePaths, unrealData.SpecularTexturePaths, unrealData.MaterialNames.ToList(), Path.GetFileNameWithoutExtension(exportPickaxe.FbxPath),
                 exportPickaxe.SmallIcon, exportPickaxe.LargeIcon, unrealData.SoundWavPaths, exportPickaxe.PID, cookedAssetsPath))
