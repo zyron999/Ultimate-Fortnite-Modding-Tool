@@ -43,6 +43,7 @@ namespace UFMT
         public MainWindow()
         {
             this.InitializeComponent();
+            UFMT.UnrealEngine.UnrealProcessRunner.InitializeDebugConsole(this);
             IntPtr hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string iconPath = System.IO.Path.Combine(exeDir, "Assets", "UFMT_Christmas.ico");

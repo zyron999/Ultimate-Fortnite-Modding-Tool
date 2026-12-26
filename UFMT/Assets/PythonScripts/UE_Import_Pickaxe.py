@@ -4,6 +4,10 @@ import unreal
 import json
 import sys
 
+def log_progress(message):
+    unreal.log("[UFMT_PROGRESS] {}".format(message))
+
+log_progress('Starting pickaxe import...')
 json_path = os.environ.get("UFMT_JSON_PATH")
 
 if not json_path or not os.path.exists(json_path):
@@ -33,10 +37,13 @@ tex_destination_path = "{}/{}/Textures".format(package_path, codename)
 mi_destination_path  = "{}/{}/Materials".format(package_path, codename)
 sounds_destination_path = "{}/{}/Sounds".format(package_path, codename)
 EXISTING_SKELETON_PATH = None
+log_progress('Loading cosmetic template...')
 unreal.EditorAssetLibrary.load_asset("/Game/CID_Template")
 
 
 def import_fbx(fbx_path, asset_name, use_custom_skeleton=False):
+    log_progress('Importing skeletal mesh {}...'.format(asset_name))
+    log_progress('Configuring skeletal mesh import settings for {}...'.format(asset_name))
     skel_data = unreal.FbxSkeletalMeshImportData()
     skel_data.set_editor_property("import_content_type", unreal.FBXImportContentType.FBXICT_ALL)
     skel_data.set_editor_property("import_translation",  unreal.Vector(0.0, 0.0, 0.0))
@@ -79,11 +86,13 @@ def import_fbx(fbx_path, asset_name, use_custom_skeleton=False):
     if task.imported_object_paths:
         for path in task.imported_object_paths:
             unreal.log("SUCCESS => {}".format(path))
+            log_progress('Successfully imported skeletal mesh {}'.format(asset_name))
     else:
         unreal.log_error("FAILED — no assets imported.")
 
 
 def create_material_instance(mi_name):
+    log_progress('Creating material instance {}...'.format(mi_name))
     factory = unreal.MaterialInstanceConstantFactoryNew()
 
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -97,6 +106,7 @@ def create_material_instance(mi_name):
     if material_instance:
         unreal.EditorAssetLibrary.save_loaded_asset(material_instance)
         unreal.log("SUCCESS => {}/{}".format(mi_destination_path, mi_name))
+        log_progress('Successfully created material instance {}'.format(mi_name))
     else:
         unreal.log_error("FAILED — could not create material instance: {}".format(mi_name))
 
@@ -104,6 +114,7 @@ def create_material_instance(mi_name):
 
 
 def apply_materials_to_mesh(asset_name):
+    log_progress('Applying materials to {}...'.format(asset_name))
     mesh_path = "{}/{}".format(fbx_destination_path, asset_name)
     mesh = unreal.load_asset(mesh_path)
 
@@ -123,14 +134,17 @@ def apply_materials_to_mesh(asset_name):
                 material_slot_name=skeletal_material.material_slot_name
             )
             unreal.log("Applied {} => {}".format(slot_name, asset_name))
+            log_progress('Assigned material {} to {}'.format(slot_name, asset_name))
         else:
             unreal.log_error("Material not found: {}".format(mi_path))
 
     mesh.set_editor_property("materials", materials)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+    log_progress('Finished applying materials to {}'.format(asset_name))
 
 
 def create_anim_blueprint(anim_bp_name, skeleton_asset_name):
+    log_progress('Creating animation blueprint {}...'.format(anim_bp_name))
     skeleton_path = "{}/{}".format(fbx_destination_path, skeleton_asset_name)
     skeleton = unreal.load_asset(skeleton_path)
 
@@ -149,10 +163,12 @@ def create_anim_blueprint(anim_bp_name, skeleton_asset_name):
         return None
 
     unreal.log("SUCCESS => {}/{}".format(fbx_destination_path, anim_bp_name))
+    log_progress('Successfully created animation blueprint {}'.format(anim_bp_name))
     return anim_bp
 
 
 def import_texture(texture_path, texture_type):
+    log_progress('Importing {} texture {}...'.format(texture_type, os.path.basename(texture_path)))
     task                  = unreal.AssetImportTask()
     task.filename         = texture_path
     task.destination_path = tex_destination_path
@@ -166,6 +182,7 @@ def import_texture(texture_path, texture_type):
     if task.imported_object_paths:
         asset_path = task.imported_object_paths[0]
         texture    = unreal.load_asset(asset_path)
+        log_progress('Applying {} texture settings to {}...'.format(texture_type, os.path.basename(texture_path)))
         if texture_type == "diffuse":
             texture.lod_group = unreal.TextureGroup.TEXTUREGROUP_CHARACTER
             texture.compression_settings = unreal.TextureCompressionSettings.TC_DEFAULT
@@ -179,6 +196,7 @@ def import_texture(texture_path, texture_type):
             texture.lod_group = unreal.TextureGroup.TEXTUREGROUP_UI
         unreal.EditorAssetLibrary.save_loaded_asset(texture)
         unreal.log("SUCCESS => {}".format(asset_path))
+        log_progress('Successfully imported {} texture {}'.format(texture_type, os.path.basename(texture_path)))
     else:
         unreal.log_error("FAILED => {}".format(texture_path))
 
@@ -188,14 +206,17 @@ def create_fake_pid():
     new_path      = "{}/{}/{}".format(package_path, codename, pid)
 
     if unreal.EditorAssetLibrary.does_asset_exist(new_path):
+        log_progress('Deleting existing cosmetic definition {}...'.format(new_path.rsplit("/", 1)[-1]))
         unreal.EditorAssetLibrary.delete_asset(new_path)
 
+    log_progress('Creating cosmetic definition {}...'.format(pid))
     success = unreal.EditorAssetLibrary.duplicate_asset(template_path, new_path)
 
     if success:
         da = unreal.load_asset(new_path)
         unreal.EditorAssetLibrary.save_loaded_asset(da)
         unreal.log("SUCCESS => {}".format(new_path))
+        log_progress('Successfully created cosmetic definition {}'.format(pid))
     else:
         unreal.log_error("FAILED — could not create fake pid: {}".format(pid))
 
@@ -203,6 +224,7 @@ def create_fake_pid():
 def run_physics_importer(mesh_asset_name, json_path):
     physics_dest_path = "{}/{}/Meshes".format(package_path, codename)
     physics_asset_name = "{}".format(os.path.splitext(os.path.basename(json_path))[0])
+    log_progress('Importing physics asset {} for {}...'.format(physics_asset_name, mesh_asset_name))
     skeletal_mesh_path = "{}/{}".format(physics_dest_path, mesh_asset_name)
 
     physics_json_path = json_path
@@ -221,6 +243,7 @@ def run_physics_importer(mesh_asset_name, json_path):
 
         if physics_asset:
             unreal.log("SUCCESS => Created Physics Asset: {}/{}".format(physics_dest_path, physics_asset_name))
+            log_progress('Successfully imported physics asset {}'.format(physics_asset_name))
             unreal.log("SUCCESS => Linked to Skeletal Mesh: {}".format(skeletal_mesh_path))
         else:
             unreal.log_error("FAILED — Importer returned null. Check if JSON data matches internal structural exports.")
@@ -232,6 +255,7 @@ def run_physics_importer(mesh_asset_name, json_path):
     return physics_asset
 
 def apply_lod_settings(asset_name):
+    log_progress('Applying LOD settings to {}...'.format(asset_name))
     mesh_path = "{}/{}".format(fbx_destination_path, asset_name)
     lod_settings_path = "/Game/Characters/Player/Common/LODSettings/Pickaxe_LODSettings"
 
@@ -239,6 +263,7 @@ def apply_lod_settings(asset_name):
     lod_settings_asset = unreal.load_asset(lod_settings_path)
 
     if mesh and lod_settings_asset:
+        log_progress('Generating LODs for {}...'.format(asset_name))
         mesh.set_editor_property("lod_settings", lod_settings_asset)
         unreal.EditorSkeletalMeshLibrary.regenerate_lod(
             skeletal_mesh=mesh,
@@ -247,6 +272,7 @@ def apply_lod_settings(asset_name):
             generate_base_lod=False
         )
         unreal.log("SUCCESS => Applied LOD Settings & 4 LODs to {}".format(asset_name))
+        log_progress('Applied LOD settings to {}'.format(asset_name))
     else:
         unreal.log_error("FAILED => Missing mesh ({}) or LODSettings asset ({})".format(mesh_path, lod_settings_path))
 
@@ -263,14 +289,17 @@ def import_sound(wav_path, sound_name):
     task.automated = True
     task.save = False
 
+    log_progress('Importing sound {}...'.format(task.destination_name))
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
     if task.imported_object_paths:
         sound_wave = unreal.load_asset(task.imported_object_paths[0])
         if sound_wave:
+            log_progress('Applying sound settings to {}...'.format(task.destination_name))
             sound_wave.set_editor_property("streaming", True)
             unreal.EditorAssetLibrary.save_loaded_asset(sound_wave)
             unreal.log("SUCCESS => Imported sound: {}".format(task.imported_object_paths[0]))
+            log_progress('Successfully imported sound {}'.format(task.destination_name))
     else:
         unreal.log_error("FAILED => Could not import sound: {}".format(wav_path))
 
@@ -293,8 +322,11 @@ mesh = unreal.EditorAssetLibrary.load_asset("{}/{}".format(fbx_destination_path,
 
 if use_physics:
     anim_bp = create_anim_blueprint("{}_AnimBP".format(mesh_name), "{}_Skeleton".format(mesh_name))
+    log_progress('Building animation graph...')
     unreal.PhysicsImporter.build_anim_graph(anim_bp, physics_assets)
     unreal.EditorAssetLibrary.save_loaded_asset(anim_bp)
+    log_progress('Finished building and saving animation blueprint')
+    log_progress('Assigning post-process animation blueprint to {}...'.format(mesh_name))
     mesh.set_editor_property(
     "post_process_anim_blueprint",
     unreal.load_class(None, "{0}/{1}_AnimBP.{1}_AnimBP_C".format(fbx_destination_path, mesh_name))
@@ -303,6 +335,7 @@ if use_physics:
 apply_materials_to_mesh(mesh_name)
 apply_lod_settings(mesh_name)
 unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+log_progress('Finished processing skeletal mesh {}'.format(mesh_name))
 
 for i in range(len(diffuse_textures)):
     import_texture(diffuse_textures[i], "diffuse")
@@ -325,4 +358,6 @@ for i in range(len(sound_paths)):
 
 create_fake_pid()
 
+log_progress('Saving remaining modified packages...')
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(False, True)
+log_progress('Finished pickaxe import script')
