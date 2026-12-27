@@ -37,6 +37,9 @@ namespace UFMT.UI
         private string OutputFnGamePath = string.Empty;
         private bool IsUpdatingFromCode = false;
         private bool IsLoadingDropdowns = false;
+        private bool IsSkinLoaded;
+        private CancellationTokenSource _previewDebounce;
+        private readonly SemaphoreSlim _previewRenderLock = new(1, 1);
         CharacterPart Body;
         CharacterPart Head;
         CharacterPart FaceAcc;
@@ -80,6 +83,7 @@ namespace UFMT.UI
         public SkinsPage()
         {
             InitializeComponent();
+            RenderButton.Visibility = App.Settings.AutomaticPreviewRendering ? Visibility.Collapsed : Visibility.Visible;
             CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
             CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
 
@@ -177,6 +181,8 @@ namespace UFMT.UI
         {
             AppSettings.SetValue("CurrentSkinPath", CurrentSkinPathTextBox.Text);
 
+            IsSkinLoaded = false;
+            _previewDebounce?.Cancel();
             _currentSkinPathDebounce?.Cancel();
             _currentSkinPathDebounce = new CancellationTokenSource();
             var token = _currentSkinPathDebounce.Token;
@@ -194,6 +200,8 @@ namespace UFMT.UI
                 }
             }
             CurrentSkin = new SkinData();
+            characterPreview.Source = characterPreviewCh1.Source = null;
+            iconPreview.Source = iconPreviewCh1.Source = null;
             UpdateSkinPreview();
             UpdateDropdowns();
             if (!SkinValidator.ValidateAfterPathChange(CurrentSkinPathTextBox.Text, CurrentSkin)) return;
@@ -233,12 +241,21 @@ namespace UFMT.UI
             MaterialTextureAssigner.AssignTexturesToAllMaterials(CurrentSkin.TexturesPath, CurrentSkin.Codename, CurrentSkin.Materials);
             characterCIDTextBox.Text = CurrentSkin.CID;
             LoadSkinConfigInto(Path.Combine(CurrentSkin.Path, $"{CurrentSkin.Codename}_Settings.json"), CurrentSkin);
-            //CurrentSkin.Name = "Testing!";
             UpdateDropdowns();
-            RenderButton_Click(null, null);
-
-            CurrentSkin.PropertyChanged += (s, e) => SaveSkinConfig();
-            foreach (Material mat in CurrentSkin.Materials) mat.isLoading = false;
+            CurrentSkin.PropertyChanged += (sender, e) =>
+            {
+                if (!ReferenceEquals(sender, CurrentSkin)) return;
+                SaveSkinConfig();
+                if (e.PropertyName is nameof(SkinData.SmallIcon) or nameof(SkinData.LargeIcon))
+                    QueuePreviewRender();
+            };
+            foreach (Material mat in CurrentSkin.Materials)
+            {
+                mat.ParentPage = this;
+                mat.isLoading = false;
+            }
+            IsSkinLoaded = true;
+            QueuePreviewRender();
         }
 
         private async void BrowseButton_Click(object sender, RoutedEventArgs e)
@@ -277,33 +294,64 @@ namespace UFMT.UI
             CurrentSkinPathTextBox_TextChanged(null, null);
         }
 
-        private async void RenderButton_Click(object sender, RoutedEventArgs e)
+        internal async void QueuePreviewRender()
         {
-            if (string.IsNullOrEmpty(App.Settings.UeVersion))
-            {
-                Log.Error($"No unreal engine selected! Make sure you selected the correct ue version in setting!");
-                return;
-            }
+            // Wait 100ms for any operations to finish before requesting a render
+            if (!App.Settings.AutomaticPreviewRendering || !IsSkinLoaded) return;
 
-            if (CurrentSkin == null)
-            {
-                return;
-            }
-
-            if (string.IsNullOrEmpty(CurrentSkin.Gender))
-            {
-                Log.Error($"The skin's gender is unspecified");
-                return;
-            }
+            _previewDebounce?.Cancel();
+            var debounce = new CancellationTokenSource();
+            _previewDebounce = debounce;
+            var skin = CurrentSkin;
             try
             {
-                if (!await BlenderPreviewRenderer.RenderSkinPreviewImage(CurrentSkin.CharacterParts, CurrentSkin.Gender, CurrentSkin.LobbyAnimationFolderPath, CurrentSkin.LobbyAnimationPsa,
-                CurrentSkin.Materials, CurrentSkin.Path, CurrentSkin.Codename, CurrentSkin.TexturesPath, App.Settings.FnVersion)) return;
-                await UpdateSkinPreviewImage(CurrentSkin.SourcePath, CurrentSkin.Codename, CurrentSkin.LargeIcon);
+                await Task.Delay(100, debounce.Token);
+                await RenderPreviewAsync(skin, debounce.Token);
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (ReferenceEquals(_previewDebounce, debounce)) _previewDebounce = null;
+                debounce.Dispose();
+            }
+        }
+
+        internal async void RenderButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RenderPreviewAsync(CurrentSkin, CancellationToken.None);
+        }
+
+        private async Task RenderPreviewAsync(SkinData skin, CancellationToken token)
+        {
+            await _previewRenderLock.WaitAsync(token);
+            try
+            {
+                if (!IsSkinLoaded || skin == null || !ReferenceEquals(skin, CurrentSkin) || token.IsCancellationRequested) return;
+                if (string.IsNullOrEmpty(App.Settings.UeVersion))
+                {
+                    Log.Error("No unreal engine selected! Make sure you selected the correct ue version in setting!");
+                    return;
+                }
+                if (string.IsNullOrEmpty(skin.Gender))
+                {
+                    Log.Error("The skin's gender is unspecified");
+                    return;
+                }
+
+                SkinData renderSkin = skin.Clone();
+                string fnVersion = App.Settings.FnVersion;
+                if (!await BlenderPreviewRenderer.RenderSkinPreviewImage(renderSkin.CharacterParts, renderSkin.Gender, renderSkin.LobbyAnimationFolderPath, renderSkin.LobbyAnimationPsa,
+                    renderSkin.Materials, renderSkin.Path, renderSkin.Codename, renderSkin.TexturesPath, fnVersion)) return;
+                if (!token.IsCancellationRequested && IsSkinLoaded && ReferenceEquals(skin, CurrentSkin))
+                    await UpdateSkinPreviewImage(renderSkin.SourcePath, renderSkin.Codename, renderSkin.LargeIcon, skin, token);
             }
             catch (Exception ex)
             {
                 Log.Error(ex.Message);
+            }
+            finally
+            {
+                _previewRenderLock.Release();
             }
         }
 
@@ -551,7 +599,7 @@ namespace UFMT.UI
 
         private void AllSwizzleChecked(object sender, RoutedEventArgs e)
         {
-            if (IsUpdatingFromCode) return;
+            if (IsUpdatingFromCode || !IsSkinLoaded || CurrentSkin?.Materials == null) return;
 
             IsUpdatingFromCode = true;
             foreach (Material mat in CurrentSkin.Materials)
@@ -563,7 +611,7 @@ namespace UFMT.UI
 
         private void AllSwizzleUnchecked(object sender, RoutedEventArgs e)
         {
-            if (IsUpdatingFromCode) return;
+            if (IsUpdatingFromCode || !IsSkinLoaded || CurrentSkin?.Materials == null) return;
 
             IsUpdatingFromCode = true;
             foreach (Material mat in CurrentSkin.Materials)
@@ -701,8 +749,7 @@ namespace UFMT.UI
                 {
                     DynamicExpanderList.LayoutUpdated -= OnLayoutUpdated;
                     IsLoadingDropdowns = false;
-                    if (!CurrentSkin.Materials.Any(mat => !mat.Swizzle) && CurrentSkin.Materials.Count > 0) AllSwizzleCheckBoxValue = true;
-                    else { IsUpdatingFromCode = true; AllSwizzleCheckBoxValue = false; IsUpdatingFromCode = false; };
+                    UpdateAllSwizzleCheckBoxState();
                 }
                 DynamicExpanderList.LayoutUpdated += OnLayoutUpdated;
                 Log.Success("Updated the dropdowns!");
@@ -764,18 +811,17 @@ namespace UFMT.UI
         }
 
         // Reload the rendered character and large icon from disk only after rendering.
-        private async Task UpdateSkinPreviewImage(string sourcePath, string codename, string largeIcon)
+        private async Task UpdateSkinPreviewImage(string sourcePath, string codename, string largeIcon, SkinData skin, CancellationToken token)
         {
             var bitmap = await LoadPreviewBitmap(Path.Combine(sourcePath, $"{codename}.png"));
+            var iconBitmap = string.IsNullOrEmpty(largeIcon) ? null :
+                await LoadPreviewBitmap(Path.Combine(sourcePath, "Textures", $"{largeIcon}.png"));
+            if (token.IsCancellationRequested || !IsSkinLoaded || !ReferenceEquals(skin, CurrentSkin)) return;
+
             characterPreview.Source = bitmap;
             characterPreviewCh1.Source = bitmap;
-
-            if (!string.IsNullOrEmpty(largeIcon))
-            {
-                var iconBitmap = await LoadPreviewBitmap(Path.Combine(sourcePath, "Textures", $"{largeIcon}.png"));
-                iconPreview.Source = iconBitmap;
-                iconPreviewCh1.Source = iconBitmap;
-            }
+            iconPreview.Source = iconBitmap;
+            iconPreviewCh1.Source = iconBitmap;
 
             Console.WriteLine("Successfully updated the preview image!");
         }
@@ -1385,7 +1431,10 @@ namespace UFMT.UI
         protected void OnPropertyChanged([CallerMemberName] string propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-            if (!isLoading) ParentPage?.SaveSkinConfig();
+            if (isLoading) return;
+            ParentPage?.SaveSkinConfig();
+            if (propertyName is nameof(SelectedDiffuse) or nameof(SelectedMask) or nameof(SelectedNormal) or nameof(SelectedSpecular) or nameof(Swizzle))
+                ParentPage?.QueuePreviewRender();
         }
 
         public Material Clone()

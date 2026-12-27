@@ -26,7 +26,7 @@ namespace UFMT
             {
                 string desktopPath = System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop);
                 string filePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UFMT", "crash_log.txt");
-                string logContent = $"[{System.DateTime.Now}] Exception: {e.Message}\nStack Trace:\n{e.Exception?.StackTrace}\n\n";
+                string logContent = $"[{DateTime.Now}] Exception:\n{e.Exception}\n\n";
 
                 System.IO.File.AppendAllText(filePath, logContent);
             };

@@ -88,7 +88,8 @@ public class SettingsData : INotifyPropertyChanged
         _ueSkinsPackagePath = AppSettings.GetValue($"UeSkinsPackagePath", "/Game/CustomSkins");
         _ueEmotesPackagePath = AppSettings.GetValue($"UeEmotesPackagePath", "/Game/CustomEmotes");
         _uePickaxesPackagePath = AppSettings.GetValue($"UePickaxesPackagePath", "/Game/CustomPickaxes");
-        _snowEnabled = bool.TryParse(AppSettings.GetValue("SnowEnabled", "true"), out bool snow) ? snow : true;
+        _snowEnabled = bool.TryParse(AppSettings.GetValue<object>("SnowEnabled", true)?.ToString(), out bool snow) ? snow : true;
+        _automaticPreviewRendering = bool.TryParse(AppSettings.GetValue<object>("AutomaticPreviewRendering", true)?.ToString(), out bool auto) ? auto : true;
     }
 
     private Dictionary<string, string[]> UeFnVersions = new()
@@ -244,11 +245,26 @@ public class SettingsData : INotifyPropertyChanged
             if (_snowEnabled != value)
             {
                 _snowEnabled = value;
-                AppSettings.SetValue("SnowEnabled", value.ToString());
+                AppSettings.SetValue("SnowEnabled", value);
                 OnPropertyChanged();
                 SnowChanged?.Invoke(value);
             }
         }
     }
     public static event Action<bool> SnowChanged;
+
+    private bool _automaticPreviewRendering;
+    public bool AutomaticPreviewRendering
+    {
+        get => _automaticPreviewRendering;
+        set
+        {
+            if (_automaticPreviewRendering != value)
+            {
+                _automaticPreviewRendering = value;
+                AppSettings.SetValue($"AutomaticPreviewRendering", value);
+                OnPropertyChanged();
+            }
+        }
+    }
 }

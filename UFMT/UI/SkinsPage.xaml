@@ -206,7 +206,7 @@
                 </StackPanel>
                 <StackPanel Spacing="10">
                     <TextBlock Text="Preview" FontSize="20" FontWeight="SemiBold"/>
-                    <Button Content="Render" Foreground="SkyBlue"  Click="RenderButton_Click"
+                    <Button x:Name="RenderButton" Content="Render" Foreground="SkyBlue"  Click="RenderButton_Click"
                              FontSize="15"/>
                     <Viewbox Stretch="Uniform" x:Name="Ch2PreviewViewBox" Visibility="Collapsed">
                         <Grid Width="2560" Height="1440">

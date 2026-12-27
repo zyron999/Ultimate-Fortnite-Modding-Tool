@@ -53,8 +53,7 @@ namespace UFMT
             SetupPackagedConsole();
             ExtendsContentIntoTitleBar = true;
             this.Title = "UFMT";
-            bool snowEnabled = bool.TryParse(AppSettings.GetValue("SnowEnabled", "true"), out bool snow) ? snow : true;
-            SetSnowEnabled(snowEnabled);
+            SetSnowEnabled(App.Settings.SnowEnabled);
             SettingsData.SnowChanged += SetSnowEnabled;
         }
         private void StartSnow()
