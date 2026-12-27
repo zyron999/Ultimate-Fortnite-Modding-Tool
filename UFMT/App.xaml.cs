@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Windows.ApplicationModel.Activation;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Storage;
+using UFMT.Blender;
 
 namespace UFMT
 {
@@ -35,6 +36,9 @@ namespace UFMT
         {
             m_window = new MainWindow();
             m_window.Activate();
+            m_window.Closed += (_, _) => BlenderPreviewRenderer.Stop();
+
+            _ = BlenderPreviewRenderer.StartAsync();
         }
     }
 }

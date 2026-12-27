@@ -1,13 +1,10 @@
-﻿using Microsoft.UI.Xaml.Media.Imaging;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using UAssetAPI;
 using UFMT.Core;
 using UFMT.FnAssetsLogic;
 using UFMT.UI;
@@ -22,13 +19,22 @@ namespace UFMT.Blender
         private static string FemaleLobbyAnimPath = Path.Combine
         (AppDomain.CurrentDomain.BaseDirectory, "Assets", "LobbyAnimations", "Female_Commando_Idle_01.psa");
 
-        private static string RenderScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_RenderPreviewCh1.py");
+        internal static Task<bool> StartAsync()
+        {
+            return BlenderPreviewWorker.StartAsync(App.Settings.BlenderPath);
+        }
+
+        internal static void Stop()
+        {
+            BlenderPreviewWorker.Stop();
+        }
 
         internal static async Task<bool> RenderSkinPreviewImage(List<CharacterPart> characterParts, string gender, string lobbyAnimationFolderPath, string lobbyAnimationPsa, 
         ObservableCollection<Material> materials, string skinPath, string codename, string texturesPath, string fnVersion)
         {
             try
             {
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                 string[] pskPaths = characterParts.Select(cp => cp.PskPath).ToArray();
 
                 List<string> texturePaths = new();
@@ -55,7 +61,7 @@ namespace UFMT.Blender
                     Swizzle = swizzleMaterials,
                     RenderPath = Path.Combine(skinPath, "Source", $"{codename}.png"),
                     LobbyAnimPath = lobbyAnimPath,
-                    HeadPsk = characterParts.FirstOrDefault(cp => cp.Type == "Head").PskPath
+                    HeadPsk = characterParts.FirstOrDefault(cp => cp.Type == "Head")?.PskPath
                 };
 
                 string jsonString = System.Text.Json.JsonSerializer.Serialize(exportData, AppJsonContext.Default.BlenderExportData);
@@ -64,14 +70,10 @@ namespace UFMT.Blender
                 var plainTextBytes = Encoding.UTF8.GetBytes(jsonString);
                 string base64Json = Convert.ToBase64String(plainTextBytes);
 
-                if (fnVersion == "8.51" || fnVersion == "9.10" || fnVersion == "9.41") 
-                {
-                    RenderScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_RenderPreviewCh1.py");
-                }
-                else RenderScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "PythonScripts", "Blender_RenderPreviewCh2.py");
-                string arguments = $"-b --python \"{RenderScript}\" -- {base64Json}";
+                string chapter = fnVersion == "8.51" || fnVersion == "9.10" || fnVersion == "9.41"
+                    ? "Ch1" : "Ch2";
 
-                if (App.Settings.BlenderPath == string.Empty)
+                if (string.IsNullOrWhiteSpace(App.Settings.BlenderPath))
                 {
                     Log.Error("Failed to render skin preview: Blender path is not configured.");
                     return false;
@@ -84,14 +86,11 @@ namespace UFMT.Blender
                 }
 
                 Console.WriteLine("Rendering the preview...");
-                await Task.Run(() =>
-                {
-                    Process blender = Process.Start(App.Settings.BlenderPath, arguments);
-                    blender.WaitForExit();
-                });
-                Log.Success("Successfully Rendered the preview image!");
+                if (!await BlenderPreviewWorker.RenderAsync(
+                    App.Settings.BlenderPath, chapter, base64Json, exportData.RenderPath))
+                    return false;
 
-                await Task.Delay(10);
+                Log.Success($"Took {stopwatch.Elapsed.TotalSeconds:F2}s to render a preview!");
                 return true;
             }
             catch (Exception ex)

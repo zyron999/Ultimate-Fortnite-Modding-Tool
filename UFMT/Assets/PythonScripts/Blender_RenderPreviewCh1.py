@@ -4,6 +4,190 @@ import math
 import traceback
 import json
 import base64
+import struct
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from contextlib import contextmanager
+
+# Debug timings
+profile_timings = {
+    "Initial scene setup": 0.0,
+    "PSK mesh import": 0.0,
+    "PSA frame extraction": 0.0,
+    "PSA animation import": 0.0,
+    "Character assembly and pose": 0.0,
+    "Texture loading": 0.0,
+    "Material nodes/setup": 0.0,
+    "Camera, lighting, compositor": 0.0,
+    "Rendering and PNG save": 0.0,
+}
+
+
+@contextmanager
+def profile_stage(name):
+    start = perf_counter()
+    try:
+        yield
+    finally:
+        profile_timings[name] += perf_counter() - start
+
+
+_PSA_HEADER = struct.Struct("<20siii")
+_PSA_SEQUENCE_SIZE = 168
+
+
+def write_single_frame_psa(source_path, target_path, frame):
+    """Write a temporary PSA with one source keyframe per sequence."""
+    source_path = Path(source_path)
+    target_path = Path(target_path)
+    sections = {}
+    file_size = source_path.stat().st_size
+
+    with source_path.open("rb") as source:
+        while source.tell() < file_size:
+            raw_header = source.read(_PSA_HEADER.size)
+            if len(raw_header) != _PSA_HEADER.size:
+                raise ValueError("Incomplete PSA section header")
+
+            raw_name, flags, size, count = _PSA_HEADER.unpack(raw_header)
+            name = raw_name.split(b"\0", 1)[0].decode("ascii")
+            offset = source.tell()
+            if size < 0 or count < 0 or offset + size * count > file_size:
+                raise ValueError(f"Invalid PSA section: {name}")
+            if name in sections:
+                raise ValueError(f"Duplicate PSA section: {name}")
+
+            sections[name] = (raw_name, flags, size, count, offset)
+            source.seek(size * count, 1)
+
+        required = {"ANIMHEAD", "BONENAMES", "ANIMINFO", "ANIMKEYS"}
+        if not required.issubset(sections) or set(sections) - required - {"SCALEKEYS"}:
+            raise ValueError("Unsupported PSA section layout")
+
+        _, _, head_size, head_count, _ = sections["ANIMHEAD"]
+        _, _, bone_size, bone_count, _ = sections["BONENAMES"]
+        _, _, sequence_size, sequence_count, sequence_offset = sections["ANIMINFO"]
+        _, _, key_size, key_count, key_offset = sections["ANIMKEYS"]
+        if (head_size != 0 or head_count != 0 or bone_size != 120 or bone_count < 1
+                or sequence_size != _PSA_SEQUENCE_SIZE or sequence_count < 1
+                or key_size != 32):
+            raise ValueError("Unsupported PSA record sizes")
+
+        scale_section = sections.get("SCALEKEYS")
+        if scale_section and scale_section[3] and scale_section[2] != 16:
+            raise ValueError("Unsupported PSA scale key size")
+
+        def read_at(offset, size):
+            source.seek(offset)
+            data = source.read(size)
+            if len(data) != size:
+                raise ValueError("Incomplete PSA section")
+            return data
+
+        def whole_section(name):
+            _, _, size, count, offset = sections[name]
+            return read_at(offset, size * count)
+
+        sequence_data = whole_section("ANIMINFO")
+        sequences = [
+            bytearray(sequence_data[i * sequence_size:(i + 1) * sequence_size])
+            for i in range(sequence_count)
+        ]
+
+        # Match the stock reader's correction for old CUE4Parse exports
+        first_start, first_count = struct.unpack_from("<ii", sequences[0], 160)
+        repair_frame_offsets = first_start == first_count
+        repaired_start = 0
+
+        selected_keys = []
+        selected_scales = []
+        for index, sequence in enumerate(sequences):
+            sequence_bones = struct.unpack_from("<i", sequence, 128)[0]
+            start, count = struct.unpack_from("<ii", sequence, 160)
+            if repair_frame_offsets:
+                start = repaired_start
+                repaired_start += count
+            if sequence_bones != bone_count or start < 0 or count < 1:
+                raise ValueError("Unsupported PSA sequence bone/animation layout")
+            if (start + count) * bone_count > key_count:
+                raise ValueError("PSA sequence exceeds the key section")
+
+            source_frame = start + min(max(int(frame), 0), count - 1)
+            key_index = source_frame * bone_count
+            selected_keys.append(read_at(
+                key_offset + key_index * key_size, bone_count * key_size
+            ))
+
+            if scale_section and scale_section[3]:
+                _, _, scale_size, scale_count, scale_offset = scale_section
+                if (start + count) * bone_count > scale_count:
+                    raise ValueError("PSA sequence exceeds the scale key section")
+                selected_scales.append(read_at(
+                    scale_offset + key_index * scale_size, bone_count * scale_size
+                ))
+
+            # Update sequence metadata for the compact file and preserve its
+            # name, original FPS, and every other field not related to length
+            struct.pack_into("<i", sequence, 140, bone_count)  # key quota
+            struct.pack_into("<f", sequence, 148, 1.0)        # track time
+            struct.pack_into("<ii", sequence, 160, index, 1)  # first frame, count
+
+        bones = whole_section("BONENAMES")
+
+    with target_path.open("wb") as target:
+        def write_section(name, payload, count):
+            raw_name, flags, size, _, _ = sections[name]
+            target.write(_PSA_HEADER.pack(raw_name, flags, size, count))
+            target.write(payload)
+
+        write_section("ANIMHEAD", b"", 0)
+        write_section("BONENAMES", bones, bone_count)
+        write_section("ANIMINFO", b"".join(sequences), sequence_count)
+        write_section("ANIMKEYS", b"".join(selected_keys), bone_count * sequence_count)
+        if scale_section is not None:
+            write_section("SCALEKEYS", b"".join(selected_scales),
+                          bone_count * sequence_count if selected_scales else 0)
+
+
+def import_preview_psa(psa_path, frame):
+    """Use the installed addon unchanged, falling back for unsupported files."""
+    pre_import_actions = set(bpy.data.actions)
+    try:
+        last = bpy.context.window_manager.operator_properties_last("psa.import_file")
+        if last is not None and getattr(last, "fps_source", "SEQUENCE") != "SEQUENCE":
+            raise ValueError("PSA importer uses a non-sequence FPS setting")
+
+        with TemporaryDirectory(prefix="UFMT_PSA_", ignore_cleanup_errors=True) as temp_dir:
+            source = Path(psa_path)
+            cropped_psa = Path(temp_dir) / source.name
+            with profile_stage("PSA frame extraction"):
+                write_single_frame_psa(source, cropped_psa, frame)
+                config = source.with_suffix(".config")
+                if config.is_file():
+                    shutil.copyfile(config, cropped_psa.with_suffix(".config"))
+
+            with profile_stage("PSA animation import"):
+                result = bpy.ops.psa.import_file(
+                    filepath=str(cropped_psa), fps_source="SEQUENCE"
+                )
+            if "FINISHED" not in result or not any(a not in pre_import_actions for a in bpy.data.actions):
+                raise RuntimeError("The single-frame PSA did not import an action")
+            return
+    except Exception as exc:
+        # Remove partial actions before retrying the original import
+        for action in list(bpy.data.actions):
+            if action not in pre_import_actions:
+                bpy.data.actions.remove(action)
+        profile_timings["PSA fallback (full import)"] = 0.0
+        print(f"Single-frame PSA unavailable; importing original: {exc}")
+
+        with profile_stage("PSA fallback (full import)"):
+            bpy.ops.psa.import_file(filepath=psa_path)
+
+
+initial_start = perf_counter()
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete()
@@ -24,30 +208,69 @@ head_psk = data.get("HeadPsk")
 
 
 bpy.context.scene.frame_set(25)
+bpy.context.scene.eevee.taa_render_samples = 16
 character_collection = bpy.data.collections.new("CharacterCollection")
 bpy.context.scene.collection.children.link(character_collection)
 default_collection = bpy.data.collections.get("Collection")
+profile_timings["Initial scene setup"] = perf_counter() - initial_start
+
+parts_start = perf_counter()
+armatures = []
+
+# Import all character parts first, without importing their animations
 for psk_path in psk_files:
     try:
-        # Note: scale=0.01 replaces bScaleDown=True in newer operators
-        bpy.ops.psk.import_file(filepath=psk_path, scale=0.01)
+        # scale=0.01 replaces bScaleDown=True in newer operators
+        with profile_stage("PSK mesh import"):
+            bpy.ops.psk.import_file(
+                filepath=psk_path,
+                scale=0.01,
+                should_import_shape_keys=False,
+                should_import_vertex_colors=False,
+                should_import_extra_uvs=False
+            )
 
         obj = bpy.context.active_object
+        if obj and obj.type == 'ARMATURE':
+            armatures.append((psk_path, obj))
+    except Exception as e:
+        print(f"FAILED TO PROCESS: {psk_path}\nError: {e}")
 
-        if not obj or obj.type != 'ARMATURE':
-            continue
+if not armatures:
+    raise RuntimeError("No character armatures were imported.")
 
-        pre_import_actions = set(bpy.data.actions)
+# Import PSA anim once using the first non head armature as a reference
+# should be Body, since UFMT grabs body first
+reference_obj = next(
+    (obj for psk_path, obj in armatures if psk_path != head_psk),
+    armatures[0][1]
+)
+bpy.ops.object.select_all(action="DESELECT")
+reference_obj.select_set(True)
+bpy.context.view_layer.objects.active = reference_obj
 
-        bpy.ops.psa.import_file(filepath=psa_path)
+pre_import_actions = set(bpy.data.actions)
+import_preview_psa(psa_path, frame=25)
 
-        #Manually link the new action (Since 4.5 doesn't do it automatically)
-        new_actions = set(bpy.data.actions) - pre_import_actions
-        if new_actions:
-            action = list(new_actions)[0]
-            if not obj.animation_data:
-                obj.animation_data_create()
-            obj.animation_data.action = action
+new_actions = [action for action in bpy.data.actions if action not in pre_import_actions]
+if not new_actions:
+    raise RuntimeError(f"No action was imported from {psa_path}")
+
+shared_action = new_actions[0]
+
+# Link the same action to every compatible armature instead of re-importing it (saved a lot of time here)
+for psk_path, obj in armatures:
+    try:
+        action = shared_action.copy() if psk_path == head_psk else shared_action
+
+        if not obj.animation_data:
+            obj.animation_data_create()
+        obj.animation_data.action = action
+
+        # Since blender 4.5 uses action slots, select this action's slot
+        # rather than relying on an automatic match to the object's name
+        if action.slots:
+            obj.animation_data.action_slot = action.slots[0]
 
         if psk_path == head_psk:
             head_bone_name = "head"
@@ -75,11 +298,21 @@ for psk_path in psk_files:
 
                     print(f"Cleaned head animations for: {obj.name}")
     except Exception as e:
-        print(f"FAILED TO PROCESS: {psk_path}\nError: {e}")
+        print(f"FAILED TO APPLY ANIMATION: {psk_path}\nError: {e}")
+
+bpy.context.scene.frame_set(25)
 for obj in bpy.context.scene.collection.objects:
     bpy.context.scene.collection.objects.unlink(obj)
     character_collection.objects.link(obj)
 
+profile_timings["Character assembly and pose"] = max(
+    0.0, perf_counter() - parts_start
+    - profile_timings["PSK mesh import"] - profile_timings["PSA frame extraction"]
+    - profile_timings["PSA animation import"]
+    - profile_timings.get("PSA fallback (full import)", 0.0)
+)
+
+materials_start = perf_counter()
 for material_name in material_names:
     mat = bpy.data.materials.get(material_name)
     try:
@@ -125,12 +358,12 @@ for material_name in material_names:
                         links.new(separateColor.outputs['Green'], bsdf.inputs['Metallic'])
                     links.new(separateColor.outputs['Red'], bsdf.inputs['Specular IOR Level'])  # IOR Level
 
-                    # Map textures using calculated index
                     base_idx = matIndex * 4
-                    diffuseTexture.image = bpy.data.images.load(texture_files[base_idx])
-                    maskTexture.image = bpy.data.images.load(texture_files[base_idx + 1])
-                    normalTexture.image = bpy.data.images.load(texture_files[base_idx + 2])
-                    specularTexture.image = bpy.data.images.load(texture_files[base_idx + 3])
+                    with profile_stage("Texture loading"):
+                        diffuseTexture.image = bpy.data.images.load(texture_files[base_idx])
+                        maskTexture.image = bpy.data.images.load(texture_files[base_idx + 1])
+                        normalTexture.image = bpy.data.images.load(texture_files[base_idx + 2])
+                        specularTexture.image = bpy.data.images.load(texture_files[base_idx + 3])
 
                     normalTexture.image.colorspace_settings.name = 'Non-Color'
                     specularTexture.image.colorspace_settings.name = 'Non-Color'
@@ -139,6 +372,11 @@ for material_name in material_names:
     except Exception as e:
         error_info = traceback.format_exc()
 
+profile_timings["Material nodes/setup"] = max(
+    0.0, perf_counter() - materials_start - profile_timings["Texture loading"]
+)
+
+scene_start = perf_counter()
 cam_data = bpy.data.cameras.new("cameraData")
 cam_obj = bpy.data.objects.new("camera", cam_data)
 bpy.context.collection.objects.link(cam_obj)
@@ -157,7 +395,7 @@ area1_obj.rotation_euler[1] = math.radians(-46.7647)
 area1_obj.rotation_euler[2] = math.radians(55.7184)
 area1_data.energy = 50
 area1_data.size = 1
-area1_data.use_shadow = False #Idk Ch1 graphics aren't really realistic so turn off shadows on the main light
+area1_data.use_shadow = False #Idk Ch1 graphics aren't really that realistic so turn off shadows on the main light
 
 area2_data = bpy.data.lights.new(name="area2_data", type="AREA")
 area2_obj = bpy.data.objects.new("area2", area2_data)
@@ -239,5 +477,8 @@ render.filepath = render_path
 render.image_settings.file_format = 'PNG'
 render.resolution_x = 2560
 render.resolution_y = 1440
-render.resolution_percentage = 100
-bpy.ops.render.render(write_still=True)
+render.resolution_percentage = 80
+render.image_settings.compression = 0
+profile_timings["Camera, lighting, compositor"] = perf_counter() - scene_start
+with profile_stage("Rendering and PNG save"):
+    bpy.ops.render.render(write_still=True)

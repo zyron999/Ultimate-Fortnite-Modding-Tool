@@ -11,7 +11,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -136,16 +135,7 @@ namespace UFMT.UI
         {
             CurrentFnVersion = FnVersionsData.FnVersions.GetValueOrDefault(App.Settings.FnVersion);
             CurrentUeVersion = UeVersionsData.UeVersions.GetValueOrDefault(App.Settings.UeVersion);
-            if (App.Settings.FnVersion == "8.51" || App.Settings.FnVersion == "9.10" || App.Settings.FnVersion == "9.41")
-            {
-                Ch1PreviewViewBox.Visibility = Visibility.Visible;
-                Ch2PreviewViewBox.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                Ch1PreviewViewBox.Visibility = Visibility.Collapsed;
-                Ch2PreviewViewBox.Visibility = Visibility.Visible;
-            }
+            UpdateSkinPreview();
             Body = new CharacterPart
             {
                 Type = "Body",
@@ -204,6 +194,7 @@ namespace UFMT.UI
                 }
             }
             CurrentSkin = new SkinData();
+            UpdateSkinPreview();
             UpdateDropdowns();
             if (!SkinValidator.ValidateAfterPathChange(CurrentSkinPathTextBox.Text, CurrentSkin)) return;
             // Add new charm character part to the meshes folder if it doesn't already exist since skin folders created by older versions of UFMT don't have it
@@ -244,6 +235,7 @@ namespace UFMT.UI
             LoadSkinConfigInto(Path.Combine(CurrentSkin.Path, $"{CurrentSkin.Codename}_Settings.json"), CurrentSkin);
             //CurrentSkin.Name = "Testing!";
             UpdateDropdowns();
+            RenderButton_Click(null, null);
 
             CurrentSkin.PropertyChanged += (s, e) => SaveSkinConfig();
             foreach (Material mat in CurrentSkin.Materials) mat.isLoading = false;
@@ -415,13 +407,13 @@ namespace UFMT.UI
 
         private void SmallIcon_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (CurrentSkin == null || CurrentSkin.SmallIcon == null || (sender as ComboBox)?.Items == null) return;
+            if (IsLoadingDropdowns || CurrentSkin == null || (sender as ComboBox)?.SelectedItem == null) return;
             CurrentSkin.SmallIcon = (sender as ComboBox).SelectedItem?.ToString();
             Console.WriteLine($"Changed the small icon to {CurrentSkin.SmallIcon}");
         }
         private void LargeIcon_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (CurrentSkin == null || CurrentSkin.LargeIcon == null || (sender as ComboBox)?.Items == null) return;
+            if (IsLoadingDropdowns || CurrentSkin == null || (sender as ComboBox)?.SelectedItem == null) return;
             CurrentSkin.LargeIcon = (sender as ComboBox).SelectedItem?.ToString();
             Console.WriteLine($"Changed the large icon to {CurrentSkin.LargeIcon}");
         }
@@ -596,32 +588,30 @@ namespace UFMT.UI
 
         private async void ComboBoxChanged(object sender, SelectionChangedEventArgs e)
         {
-            ComboBox c = sender as ComboBox;
             if (IsUpdatingFromCode || IsLoadingDropdowns) return;
+            if (sender is not ComboBox c || c.SelectedItem == null) return;
 
-            if (c.Tag.ToString() == "series")
+            string tag = c.Tag?.ToString();
+            string selectedItem = c.SelectedItem.ToString();
+
+            if (tag == "series")
             {
-                string selectedSeries = seriesComboBox.SelectedItem.ToString();
-                if (selectedSeries != "None" && !AssetCreatorHelper.SeriesCodenames.Keys.Contains(selectedSeries))
-                {
-                    RemoveSeriesButton.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    RemoveSeriesButton.Visibility = Visibility.Collapsed;
-                }
+                RemoveSeriesButton.Visibility =
+                    selectedItem != "None" && !AssetCreatorHelper.SeriesCodenames.Keys.Contains(selectedItem)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
             }
 
             if (CurrentSkin == null) return;
-            if (c.Tag != null)
-            {
-                if (c.Tag.ToString() == "gender")
-                {
-                    if (CurrentSkin.Gender != null || c?.SelectedItem == null) return;
-                    CurrentSkin.Gender = c.SelectedItem.ToString();
-                }
 
-                if (c.Tag.ToString() == "series" && c.SelectedItem.ToString() == "+Add")
+            if (tag == "gender")
+            {
+                if (CurrentSkin.Gender != null) return;
+                CurrentSkin.Gender = selectedItem;
+            }
+            else if (tag == "series")
+            {
+                if (selectedItem == "+Add")
                 {
                     if (e.RemovedItems.Count > 0)
                     {
@@ -629,90 +619,17 @@ namespace UFMT.UI
                     }
                     AddSeriesDialog.XamlRoot = this.Content.XamlRoot;
                     AddSeriesTextBox.Text = "";
-                    var result = await AddSeriesDialog.ShowAsync();
+                    await AddSeriesDialog.ShowAsync();
+                    return;
                 }
 
-
-                if (App.Settings.FnVersion == "8.51" || App.Settings.FnVersion == "9.10" || App.Settings.FnVersion == "9.41")
-                {
-                    if (c.Tag.ToString() == "series")
-                    {
-                        string fullPath = $"ms-appx:///Assets/{CurrentSkin.Series}_Icon_Background.png";
-
-                        if (c.SelectedItem.ToString() == "None")
-                        {
-                            fullPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Rarity}.png";
-                            iconOverlayCh1.Source = new BitmapImage(new Uri(fullPath));
-
-                            fullPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Rarity}_Icon_Overlay.png";
-                            RarityIconOverlayCh1.Source = new BitmapImage(new Uri(fullPath));
-
-                            fullPath = $"ms-appx:///Assets/{CurrentSkin.Rarity}_Text.png";
-                        }
-
-                        else
-                        {
-                            fullPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Series}.png";
-                            iconOverlayCh1.Source = new BitmapImage(new Uri(fullPath));
-
-                            fullPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Series}_Icon_Overlay.png";
-                            RarityIconOverlayCh1.Source = new BitmapImage(new Uri(fullPath));
-
-
-                            fullPath = $"ms-appx:///Assets/{CurrentSkin.Series}_Text.png";
-                        }
-
-                    }
-                    else if (c?.Tag.ToString() == "rarity" && c?.SelectedItem != null && seriesComboBox?.SelectedItem != null)
-                    {
-                        if (CurrentSkin.Series != "None") return;
-                        string fullPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Rarity}.png";
-                        iconOverlayCh1.Source = new BitmapImage(new Uri(fullPath));
-
-                        fullPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Rarity}_Icon_Overlay.png";
-                        RarityIconOverlayCh1.Source = new BitmapImage(new Uri(fullPath));
-
-                        fullPath = $"ms-appx:///Assets/{CurrentSkin.Rarity}_Text.png";
-                    }
-                }
-                else
-                {
-                    Ch1PreviewViewBox.Visibility = Visibility.Collapsed;
-                    Ch2PreviewViewBox.Visibility = Visibility.Visible;
-                    if (c.Tag.ToString() == "series")
-                    {
-                        string fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Series}_Icon_Background.png";
-                        iconBackgroundOverlay.Source = new BitmapImage(new Uri(fullPath));
-
-                        if (c.SelectedItem.ToString() == "None")
-                        {
-                            fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Rarity}_Icon.png";
-                            iconOverlay.Source = new BitmapImage(new Uri(fullPath));
-
-                            fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Rarity}_Text.png";
-                            textOverlay.Source = new BitmapImage(new Uri(fullPath));
-                        }
-
-                        else
-                        {
-                            fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Series}_Icon.png";
-                            iconOverlay.Source = new BitmapImage(new Uri(fullPath));
-
-                            fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Series}_Text.png";
-                            textOverlay.Source = new BitmapImage(new Uri(fullPath));
-                        }
-
-                    }
-                    else if (c?.Tag.ToString() == "rarity" && c?.SelectedItem != null && seriesComboBox?.SelectedItem != null)
-                    {
-                        if (CurrentSkin.Series != "None") return;
-                        string fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Rarity}_Icon.png";
-                        iconOverlay.Source = new BitmapImage(new Uri(fullPath));
-
-                        fullPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Rarity}_Text.png";
-                        textOverlay.Source = new BitmapImage(new Uri(fullPath));
-                    }
-                }
+                CurrentSkin.Series = selectedItem;
+                UpdateSkinPreview();
+            }
+            else if (tag == "rarity")
+            {
+                CurrentSkin.Rarity = selectedItem;
+                UpdateSkinPreview();
             }
         }
 
@@ -735,8 +652,7 @@ namespace UFMT.UI
             if (characterTextBoxType == "characterName")
             {
                 CurrentSkin.Name = c.Text;
-                characterNameText.Text = CurrentSkin.Name.ToUpper();
-                characterNameTextCh1.Text = CurrentSkin.Name.ToUpper();
+                UpdateSkinPreview();
             }
             else if (characterTextBoxType == "characterDescription")
             {
@@ -785,47 +701,6 @@ namespace UFMT.UI
                 {
                     DynamicExpanderList.LayoutUpdated -= OnLayoutUpdated;
                     IsLoadingDropdowns = false;
-                    string imgPath;
-                    if (App.Settings.FnVersion == "8.51" || App.Settings.FnVersion == "9.10" || App.Settings.FnVersion == "9.41")
-                    {
-                        if (CurrentSkin.Series == "None")
-                        {
-                            imgPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Rarity}.png";
-                            iconOverlayCh1.Source = new BitmapImage(new Uri(imgPath));
-
-                            imgPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Rarity}_Icon_Overlay.png";
-                            RarityIconOverlayCh1.Source = new BitmapImage(new Uri(imgPath));
-                        }
-                        else
-                        {
-                            imgPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Series}.png";
-                            iconOverlayCh1.Source = new BitmapImage(new Uri(imgPath));
-
-                            imgPath = $"ms-appx:///Assets/Chapter1/{CurrentSkin.Series}_Icon_Overlay.png";
-                            RarityIconOverlayCh1.Source = new BitmapImage(new Uri(imgPath));
-                        }
-                    }
-                    else
-                    {
-                        if (CurrentSkin.Series == "None")
-                        {
-                            imgPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Rarity}_Icon.png";
-                            iconOverlay.Source = new BitmapImage(new Uri(imgPath));
-
-                            imgPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Rarity}_Text.png";
-                            textOverlay.Source = new BitmapImage(new Uri(imgPath));
-                        }
-
-                        else
-                        {
-                            imgPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Series}_Icon.png";
-                            iconOverlay.Source = new BitmapImage(new Uri(imgPath));
-
-                            imgPath = $"ms-appx:///Assets/Chapter2/{CurrentSkin.Series}_Text.png";
-                            textOverlay.Source = new BitmapImage(new Uri(imgPath));
-                        }
-                    }
-
                     if (!CurrentSkin.Materials.Any(mat => !mat.Swizzle) && CurrentSkin.Materials.Count > 0) AllSwizzleCheckBoxValue = true;
                     else { IsUpdatingFromCode = true; AllSwizzleCheckBoxValue = false; IsUpdatingFromCode = false; };
                 }
@@ -847,43 +722,81 @@ namespace UFMT.UI
             LargeIconComboBox.SelectedItem = CurrentSkin.LargeIcon;
         }
 
+        private void UpdateSkinPreview()
+        {
+            bool isChapter1 = App.Settings.FnVersion == "8.51" ||
+                              App.Settings.FnVersion == "9.10" ||
+                              App.Settings.FnVersion == "9.41";
+
+            Ch1PreviewViewBox.Visibility = isChapter1 ? Visibility.Visible : Visibility.Collapsed;
+            Ch2PreviewViewBox.Visibility = isChapter1 ? Visibility.Collapsed : Visibility.Visible;
+
+            if (CurrentSkin == null) return;
+
+            string name = (CurrentSkin.Name ?? string.Empty).ToUpper();
+            characterNameText.Text = name;
+            characterNameTextCh1.Text = name;
+
+            string rarity = string.IsNullOrEmpty(CurrentSkin.Rarity) ? "Common" : CurrentSkin.Rarity;
+            string series = CurrentSkin.Series;
+            bool hasSeries = !string.IsNullOrEmpty(series) && series != "None" && series != "+Add";
+            string style = hasSeries ? series : rarity;
+
+            if (isChapter1)
+            {
+                SetPreviewAsset(iconOverlayCh1, $"Chapter1/{style}.png");
+                SetPreviewAsset(RarityIconOverlayCh1, $"Chapter1/{style}_Icon_Overlay.png");
+            }
+            else
+            {
+                SetPreviewAsset(iconBackgroundOverlay, $"Chapter2/{(hasSeries ? series : "None")}_Icon_Background.png");
+                SetPreviewAsset(iconOverlay, $"Chapter2/{style}_Icon.png");
+                SetPreviewAsset(textOverlay, $"Chapter2/{style}_Text.png");
+            }
+        }
+
+        private static void SetPreviewAsset(Image image, string relativePath)
+        {
+            var uri = new Uri($"ms-appx:///Assets/{relativePath}");
+            if (image.Source is BitmapImage bitmap && bitmap.UriSource == uri) return;
+
+            image.Source = new BitmapImage(uri);
+        }
+
+        // Reload the rendered character and large icon from disk only after rendering.
         private async Task UpdateSkinPreviewImage(string sourcePath, string codename, string largeIcon)
         {
-            var bitmap = new BitmapImage { CreateOptions = BitmapCreateOptions.IgnoreImageCache };
-            using (var fileStream = File.OpenRead(Path.Combine(sourcePath, $"{codename}.png")))
-            {
-                var inMemoryStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-                await WindowsRuntimeStreamExtensions.AsStreamForWrite(inMemoryStream).WriteAsync(
-                    await File.ReadAllBytesAsync(Path.Combine(sourcePath, $"{codename}.png"))
-                );
-                inMemoryStream.Seek(0);
-
-                await bitmap.SetSourceAsync(inMemoryStream);
-                characterPreview.Source = bitmap;
-                characterPreviewCh1.Source = bitmap;
-            }
+            var bitmap = await LoadPreviewBitmap(Path.Combine(sourcePath, $"{codename}.png"));
+            characterPreview.Source = bitmap;
+            characterPreviewCh1.Source = bitmap;
 
             if (!string.IsNullOrEmpty(largeIcon))
             {
-                var iconBitmap = new BitmapImage { CreateOptions = BitmapCreateOptions.IgnoreImageCache };
-                string iconPath = Path.Combine(sourcePath, "Textures", $"{largeIcon}.png");
-
-                var inMemoryStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-                byte[] fileBytes = await File.ReadAllBytesAsync(iconPath);
-                using (var dataWriter = new Windows.Storage.Streams.DataWriter(inMemoryStream))
-                {
-                    dataWriter.WriteBytes(fileBytes);
-                    await dataWriter.StoreAsync();
-                    await dataWriter.FlushAsync();
-                    dataWriter.DetachStream();
-                }
-                inMemoryStream.Seek(0);
-
-                await iconBitmap.SetSourceAsync(inMemoryStream);
+                var iconBitmap = await LoadPreviewBitmap(Path.Combine(sourcePath, "Textures", $"{largeIcon}.png"));
                 iconPreview.Source = iconBitmap;
                 iconPreviewCh1.Source = iconBitmap;
             }
+
             Console.WriteLine("Successfully updated the preview image!");
+        }
+
+        private static async Task<BitmapImage> LoadPreviewBitmap(string path)
+        {
+            byte[] fileBytes = await File.ReadAllBytesAsync(path);
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+
+            using (var writer = new Windows.Storage.Streams.DataWriter(stream))
+            {
+                writer.WriteBytes(fileBytes);
+                await writer.StoreAsync();
+                await writer.FlushAsync();
+                writer.DetachStream();
+            }
+
+            stream.Seek(0);
+            var bitmap = new BitmapImage { CreateOptions = BitmapCreateOptions.IgnoreImageCache };
+            await bitmap.SetSourceAsync(stream);
+            return bitmap;
         }
 
         private void LoadSkinConfigInto(string jsonPath, SkinData target)
