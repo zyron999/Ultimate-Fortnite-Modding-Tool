@@ -1,33 +1,99 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.VisualBasic;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using UAssetAPI;
-using UAssetAPI.CustomVersions;
 using UAssetAPI.ExportTypes;
-using UAssetAPI.FieldTypes;
 using UAssetAPI.PropertyTypes.Objects;
 using UAssetAPI.PropertyTypes.Structs;
-using UAssetAPI.UnrealTypes;
 using UFMT.Core;
 using UFMT.UI;
 using UFMT.UnrealEngine;
-using WinRT.Interop;
 
 namespace UFMT.FnAssetsLogic
 {
-    internal static class EmoteAssetCreator
+    internal class EmoteAssetCreator
     {
-        internal static void CopyFilesFromUe(string contentFolderPath, DirectoryInfo cookedEmoteDirectory)
+        private readonly string _codename;
+        private readonly string _rarity;
+        private readonly string _series;
+        private readonly string _name;
+        private readonly string _description;
+        private readonly string _eid;
+        private readonly string _outputContentPath;
+        private readonly string _outputEmoteContentPath;
+        private readonly string _cookedEmoteDirectory;
+        private readonly string _ueEmotesPackagePath;
+        private readonly FnVersion _fnVer;
+        private readonly UeVersion _ueVer;
+        private readonly string _maleAnimationName;
+        private readonly string _femaleAnimationName;
+        private readonly float _maleAnimationLength;
+        private readonly float _femaleAnimationLength;
+        private readonly string _maleAnimationJson;
+        private readonly string _femaleAnimationJson;
+        private readonly float _loopSectionStart;
+        private readonly bool _useIntro;
+        private readonly float _loopSoundStartTime;
+
+        private const string TemplateLoopSoundPath =
+            "/Game/Zyron/Emotes/Kelplinen_Calcium/Sound/Emote_KelpLinen_Calcium_Music_Loop.Emote_KelpLinen_Calcium_Music_Loop";
+        private const string TemplateIntroSoundPath =
+            "/Game/Zyron/Emotes/Kelplinen_Calcium/Sound/Emote_KelpLinen_Calcium_Music_Intro.Emote_KelpLinen_Calcium_Music_Intro";
+
+        internal EmoteAssetCreator(
+            string codename,
+            string rarity,
+            string series,
+            string name,
+            string description,
+            string eid,
+            string outputFnGamePath,
+            string outputEmoteContentPath,
+            string cookedEmoteDirectory,
+            string ueEmotesPackagePath,
+            FnVersion fnVer,
+            UeVersion ueVer,
+            string maleAnimationName,
+            string femaleAnimationName,
+            float maleAnimationLength,
+            float femaleAnimationLength,
+            string maleAnimationJson,
+            string femaleAnimationJson,
+            float loopSectionStart,
+            bool useIntro,
+            float loopSoundStartTime)
         {
-            if (!Path.Exists(contentFolderPath)) Directory.CreateDirectory(contentFolderPath);
-            foreach (DirectoryInfo subFolder in cookedEmoteDirectory.GetDirectories("*", SearchOption.AllDirectories))
+            _codename = codename;
+            _rarity = rarity;
+            _series = series;
+            _name = name;
+            _description = description;
+            _eid = eid;
+            _outputContentPath = Path.Combine(outputFnGamePath, "Content");
+            _outputEmoteContentPath = outputEmoteContentPath;
+            _cookedEmoteDirectory = cookedEmoteDirectory;
+            _ueEmotesPackagePath = ueEmotesPackagePath;
+            _fnVer = fnVer;
+            _ueVer = ueVer;
+            _maleAnimationName = maleAnimationName;
+            _femaleAnimationName = femaleAnimationName;
+            _maleAnimationLength = maleAnimationLength;
+            _femaleAnimationLength = femaleAnimationLength;
+            _maleAnimationJson = maleAnimationJson;
+            _femaleAnimationJson = femaleAnimationJson;
+            _loopSectionStart = loopSectionStart;
+            _useIntro = useIntro;
+            _loopSoundStartTime = loopSoundStartTime;
+        }
+
+        private void CopyFilesFromUe()
+        {
+            Directory.CreateDirectory(_outputEmoteContentPath);
+            foreach (DirectoryInfo subFolder in new DirectoryInfo(_cookedEmoteDirectory).GetDirectories("*", SearchOption.AllDirectories))
             {
-                string targetSubDir = subFolder.FullName.Replace(cookedEmoteDirectory.FullName, contentFolderPath);
+                string targetSubDir = Path.Combine(_outputEmoteContentPath,
+                    Path.GetRelativePath(_cookedEmoteDirectory, subFolder.FullName));
                 Directory.CreateDirectory(targetSubDir);
 
                 foreach (FileInfo file in subFolder.GetFiles())
@@ -35,256 +101,226 @@ namespace UFMT.FnAssetsLogic
                     file.CopyTo(Path.Combine(targetSubDir, file.Name), true);
                 }
             }
-            Log.Success($"Copied files from {cookedEmoteDirectory} to {contentFolderPath}");
 
+            Log.Success($"Copied files from {_cookedEmoteDirectory} to {_outputEmoteContentPath}");
         }
 
-        internal static void CreateAnimationMontage(string OutputFnGameCurrentEmotePath, string animationName, float animationLength,
-        FnVersion fnVersion, UeVersion ueVersion, string ueEmotesPackagePath, string codename, string animationJson, float loopSectionStart)
+        private void CreateAnimationMontage(string animationName, float animationLength, string animationJson)
+        {
+            string montageName = $"{animationName}_M";
+            string uassetPath = Path.Combine(_outputEmoteContentPath, "Animations", $"{montageName}.uasset");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", "EmoteMontage.uasset", uassetPath, _fnVer, "animation montage");
+
+            var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+            var export0 = (NormalExport)asset.Exports[0];
+            export0.ObjectName.Value.Value = montageName;
+
+            var sequenceLength = (FloatPropertyData)export0["SequenceLength"];
+            sequenceLength.Value = animationLength;
+
+            var compositeSections = (ArrayPropertyData)export0["CompositeSections"];
+            var defaultCompositeSection = (StructPropertyData)compositeSections.Value[0];
+            var loopCompositeSection = (StructPropertyData)compositeSections.Value[1];
+            ((FloatPropertyData)defaultCompositeSection["SegmentLength"]).Value = animationLength;
+            ((FloatPropertyData)loopCompositeSection["SegmentLength"]).Value = animationLength;
+            ((FloatPropertyData)loopCompositeSection["LinkValue"]).Value = _loopSectionStart;
+
+            var slotAnimTracks = (ArrayPropertyData)export0["SlotAnimTracks"];
+            var slotAnimTracks2 = (StructPropertyData)slotAnimTracks.Value[0];
+            var animTrack = (StructPropertyData)slotAnimTracks2.Value[1];
+            var animSegments = (ArrayPropertyData)animTrack.Value[0];
+            var animSegments2 = (StructPropertyData)animSegments.Value[0];
+            ((FloatPropertyData)animSegments2["AnimEndTime"]).Value = animationLength;
+
+            var notifies = (ArrayPropertyData)export0["Notifies"];
+            UpdateNotify((StructPropertyData)notifies.Value[0], animationLength); // Emote sound
+            UpdateNotify((StructPropertyData)notifies.Value[1], animationLength); // Holster weapon
+
+            var rawCurveData = (StructPropertyData)export0["RawCurveData"];
+            var floatCurves = (ArrayPropertyData)rawCurveData.Value[0];
+            if (animationJson == string.Empty)
+            {
+                // Remove DisableFaceOverride if no facial animation JSON was provided
+                var curveList = floatCurves.Value.ToList();
+                curveList.RemoveAt(2);
+                floatCurves.Value = curveList.ToArray();
+            }
+
+            // These import indexes are consistent across all fn builds supported by UFMT
+            var importData = asset.Imports;
+            importData[2].ObjectName.Value.Value = animationName;
+            importData[9].ObjectName.Value.Value = $"{_ueEmotesPackagePath}/{_codename}/Animations/{animationName}";
+            importData[10].ObjectName.Value.Value = $"{_ueEmotesPackagePath}/{_codename}/Sound/SC_EmoteMusic3P_{_codename}";
+            importData[11].ObjectName.Value.Value = $"{_ueEmotesPackagePath}/{_codename}/Sound/SC_EmoteMusic_{_codename}";
+            importData[15].ObjectName.Value.Value = $"SC_EmoteMusic3P_{_codename}";
+            importData[16].ObjectName.Value.Value = $"SC_EmoteMusic_{_codename}";
+
+            asset.Write(uassetPath);
+            Log.Success($"Successfully edited {montageName}.uasset and {montageName}.uexp");
+
+            static void UpdateNotify(StructPropertyData notify, float animationLength)
+            {
+                ((FloatPropertyData)notify["Duration"]).Value = animationLength;
+                ((FloatPropertyData)notify["SegmentLength"]).Value = animationLength;
+
+                var endLink = (StructPropertyData)notify["EndLink"];
+                ((FloatPropertyData)endLink["SegmentLength"]).Value = animationLength;
+                ((FloatPropertyData)endLink["LinkValue"]).Value = animationLength;
+            }
+        }
+
+        private void CreateSoundCues()
+        {
+            string soundsPath = Path.Combine(_outputEmoteContentPath, "Sound");
+            string soundCueUassetPath = Path.Combine(soundsPath, $"SC_EmoteMusic_{_codename}.uasset");
+            string soundCue3PUassetPath = Path.Combine(soundsPath, $"SC_EmoteMusic3P_{_codename}.uasset");
+            string templateSuffix = _useIntro ? "Intro.uasset" : ".uasset";
+
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", $"EmoteSoundCue{templateSuffix}",
+                soundCueUassetPath, _fnVer, "sound cue");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", $"EmoteSoundCue3P{templateSuffix}",
+                soundCue3PUassetPath, _fnVer, "third-person sound cue");
+
+            _ = new UAsset(Path.Combine(soundsPath, $"{_codename}_Sound_Loop.uasset"), _ueVer.UassetApiEngineVer);
+
+            EditSoundCue(soundCueUassetPath, false);
+            EditSoundCue(soundCue3PUassetPath, true);
+        }
+
+        private void EditSoundCue(string uassetPath, bool thirdPerson)
+        {
+            var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+            var exportData = asset.Exports;
+            var importData = asset.Imports;
+            string assetName = Path.GetFileNameWithoutExtension(uassetPath);
+            exportData[0].ObjectName.Value.Value = assetName;
+
+            var loopSoundWaveAssetPtr = _useIntro
+                ? FindSoundWaveAssetPtr(exportData, TemplateLoopSoundPath)
+                : (SoftObjectPropertyData)((NormalExport)exportData[1])["SoundWaveAssetPtr"];
+
+            var introSoundWaveAssetPtr = _useIntro
+                ? FindSoundWaveAssetPtr(exportData, TemplateIntroSoundPath)
+                : null;
+
+            string loopSoundAssetName = $"{_codename}_Sound_Loop";
+            string loopSoundPath = $"{_ueEmotesPackagePath}/{_codename}/Sound/{loopSoundAssetName}";
+            loopSoundWaveAssetPtr.Value.AssetPath.AssetName.Value.Value = $"{loopSoundPath}.{loopSoundAssetName}";
+
+            // Fixed import indexes for all fn versions supported by UFMT
+            int loopPathIndex = thirdPerson ? (_useIntro ? 8 : 5) : (_useIntro ? 7 : 4);
+            int loopNameIndex = thirdPerson ? (_useIntro ? 18 : 12) : (_useIntro ? 16 : 10);
+            importData[loopPathIndex].ObjectName.Value.Value = loopSoundPath;
+            importData[loopNameIndex].ObjectName.Value.Value = loopSoundAssetName;
+
+            if (_useIntro)
+            {
+                string introSoundAssetName = $"{_codename}_Sound_Intro";
+                string introSoundPath = $"{_ueEmotesPackagePath}/{_codename}/Sound/{introSoundAssetName}";
+                introSoundWaveAssetPtr.Value.AssetPath.AssetName.Value.Value = $"{introSoundPath}.{introSoundAssetName}";
+
+                var delayExport = (NormalExport)exportData[1];
+                ((FloatPropertyData)delayExport["DelayMin"]).Value = _loopSoundStartTime;
+                ((FloatPropertyData)delayExport["DelayMax"]).Value = _loopSoundStartTime;
+
+                int introPathIndex = thirdPerson ? 7 : 6;
+                int introNameIndex = thirdPerson ? 17 : 15;
+                importData[introPathIndex].ObjectName.Value.Value = introSoundPath;
+                importData[introNameIndex].ObjectName.Value.Value = introSoundAssetName;
+            }
+
+            asset.Write(uassetPath);
+            Log.Success($"Successfully edited {assetName}.uasset and {assetName}.uexp");
+        }
+
+        private static SoftObjectPropertyData FindSoundWaveAssetPtr(List<Export> exportData, string originalPath)
+        {
+            var matchingProperties = exportData.OfType<NormalExport>()
+                .SelectMany(export => export.Data)
+                .OfType<SoftObjectPropertyData>()
+                .Where(property => property.Name.Value.Value == "SoundWaveAssetPtr" &&
+                    property.Value.AssetPath.AssetName.Value.Value == originalPath)
+                .ToList();
+
+            if (matchingProperties.Count != 1)
+            {
+                throw new InvalidDataException(
+                    $"Expected one SoundWaveAssetPtr with value '{originalPath}', found {matchingProperties.Count}.");
+            }
+
+            return matchingProperties[0];
+        }
+
+        private void CreateEid()
+        {
+            string uassetPath = Path.Combine(_outputContentPath, "Athena", "Items", "Cosmetics", "Dances", $"{_eid}.uasset");
+            AssetCreatorHelper.CreateTemplateFile("CookedUeAssets", "Eid.uasset", uassetPath, _fnVer, "EID");
+
+            var asset = new UAsset(uassetPath, _ueVer.UassetApiEngineVer);
+            var exportData = asset.Exports;
+            var importData = asset.Imports;
+            exportData[0].ObjectName.Value.Value = _eid;
+
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "Animation",
+                $"{_ueEmotesPackagePath}/{_codename}/Animations/Emote_{_codename}_CMM_M.Emote_{_codename}_CMM_M");
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "AnimationFemaleOverride",
+                $"{_ueEmotesPackagePath}/{_codename}/Animations/Emote_{_codename}_CMF_M.Emote_{_codename}_CMF_M");
+
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "SmallPreviewImage",
+                $"{_ueEmotesPackagePath}/{_codename}/UI/T-Icon-Emotes-E-{_codename}.T-Icon-Emotes-E-{_codename}");
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "LargePreviewImage",
+                $"{_ueEmotesPackagePath}/{_codename}/UI/T-Icon-Emotes-E-{_codename}-L.T-Icon-Emotes-E-{_codename}-L");
+
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "DisplayName", _name);
+            AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "Description", _description);
+
+            if (_series == "None")
+                AssetCreatorHelper.RemovePropertyInExportByPropertyName(exportData, "Series");
+            else
+            {
+                string seriesCodename = AssetCreatorHelper.SeriesCodenames.GetValueOrDefault(_series) ?? _series;
+                importData[2].ObjectName.Value.Value = seriesCodename;
+                importData[3].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
+                Console.WriteLine($"Changed the Series in {_eid} to {_series}");
+            }
+
+            AssetCreatorHelper.RemovePropertyInExportByPropertyName(exportData, "GameplayTags");
+
+            if (_rarity == "Uncommon")
+                AssetCreatorHelper.RemovePropertyInExportByPropertyName(exportData, "Rarity");
+            else
+            {
+                string rarityCodename = _rarity == "Unattainable (Impossible T7)" ? "Unattainable" : _rarity;
+
+                if (_fnVer.Name == "8.51" || _fnVer.Name == "9.10" || _fnVer.Name == "9.41")
+                {
+                    rarityCodename = AssetCreatorHelper.RarityCodenames.GetValueOrDefault(_rarity)
+                        ?? throw new InvalidDataException($"Unsupported rarity '{_rarity}' for FN version {_fnVer.Name}.");
+                }
+
+                AssetCreatorHelper.ReplaceExportPropertyValueByName(exportData, "Rarity", $"EFortRarity::{rarityCodename}");
+            }
+
+            asset.Write(uassetPath);
+            Log.Success($"Successfully edited {_eid}.uasset and {_eid}.uexp");
+        }
+
+        internal bool CreateRequiredAssets()
         {
             try
             {
-                string montageName = $"{animationName}_M.uasset";
-                string animationMontageUassetPath = Path.Combine(OutputFnGameCurrentEmotePath, "Animations", montageName);
-
-                byte[] montageUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "EmoteMontage.uasset");
-                byte[] montageUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "EmoteMontage.uexp");
-
-                File.WriteAllBytes(animationMontageUassetPath, montageUassetBase64);
-                File.WriteAllBytes(Path.ChangeExtension(animationMontageUassetPath, ".uexp"), montageUexpBase64);
-
-                var animationMontageAsset = new UAsset(animationMontageUassetPath, ueVersion.UassetApiEngineVer);
-                var exportData = animationMontageAsset.Exports;
-                var export0 = (NormalExport)exportData[0];
-
-                export0.ObjectName.Value.Value = Path.GetFileNameWithoutExtension(animationMontageUassetPath);
-
-                var sequenceLength = (FloatPropertyData)export0["SequenceLength"];
-                sequenceLength.Value = animationLength;
-
-                var compositeSections = (ArrayPropertyData)export0["CompositeSections"];
-                var defaultCompositeSection = (StructPropertyData)compositeSections.Value[0];
-                var loopCompositeSection = (StructPropertyData)compositeSections.Value[1];
-                var defaultCompositeSectionSegmentLength = (FloatPropertyData)defaultCompositeSection["SegmentLength"];
-                var loopCompositeSectionSegmentLength = (FloatPropertyData)loopCompositeSection["SegmentLength"];
-                var loopCompositeSectionLinkValue = (FloatPropertyData)loopCompositeSection["LinkValue"];
-                defaultCompositeSectionSegmentLength.Value = animationLength;
-                loopCompositeSectionSegmentLength.Value = animationLength;
-                loopCompositeSectionLinkValue.Value = loopSectionStart;
-
-                var slotAnimTracks = (ArrayPropertyData)export0["SlotAnimTracks"];
-                var slotAnimTracks2 = (StructPropertyData)slotAnimTracks.Value[0];
-                var animTrack = (StructPropertyData)slotAnimTracks2.Value[1];
-                var animSegments = (ArrayPropertyData)animTrack.Value[0];
-                var animSegments2 = (StructPropertyData)animSegments.Value[0];
-                var animEndTime = (FloatPropertyData)animSegments2["AnimEndTime"];
-                animEndTime.Value = animationLength;
-
-                var notifies = (ArrayPropertyData)export0["Notifies"];
-
-                var emoteSoundNotify = (StructPropertyData)notifies.Value[0];
-                var emoteSoundNotifyDuration = (FloatPropertyData)emoteSoundNotify["Duration"];
-                var emoteSoundNotifySegmentLength = (FloatPropertyData)emoteSoundNotify["SegmentLength"];
-                emoteSoundNotifyDuration.Value = animationLength;
-                emoteSoundNotifySegmentLength.Value = animationLength;
-                var emoteSoundNotifyEndLink = (StructPropertyData)emoteSoundNotify["EndLink"];
-                var emoteSoundNotifyEndLinkSegmentLength = (FloatPropertyData)emoteSoundNotifyEndLink["SegmentLength"];
-                var emoteSoundNotifyEndLinkLinkValue = (FloatPropertyData)emoteSoundNotifyEndLink["LinkValue"];
-                emoteSoundNotifyEndLinkSegmentLength.Value = animationLength;
-                emoteSoundNotifyEndLinkLinkValue.Value = animationLength;
-
-                var holsterWeaponNotify = (StructPropertyData)notifies.Value[1];
-                var holsterWeaponNotifyDuration = (FloatPropertyData)holsterWeaponNotify["Duration"];
-                var holsterWeaponNotifySegmentLength = (FloatPropertyData)holsterWeaponNotify["SegmentLength"];
-                holsterWeaponNotifyDuration.Value = animationLength;
-                holsterWeaponNotifySegmentLength.Value = animationLength;
-                var holsterWeaponNotifyEndLink = (StructPropertyData)holsterWeaponNotify["EndLink"];
-                var holsterWeaponNotifyEndLinkSegmentLength = (FloatPropertyData)holsterWeaponNotifyEndLink["SegmentLength"];
-                var holsterWeaponNotifyEndLinkLinkValue = (FloatPropertyData)holsterWeaponNotifyEndLink["LinkValue"];
-                holsterWeaponNotifyEndLinkSegmentLength.Value = animationLength;
-                holsterWeaponNotifyEndLinkLinkValue.Value = animationLength;
-
-                var rawCurveData = (StructPropertyData)export0["RawCurveData"];
-                var floatCurves = (ArrayPropertyData)rawCurveData.Value[0];
-                if (animationJson == string.Empty)
-                {
-                    // Remove DisableFaceOverride if no .json is provided since there is no way to get the animation's facial animations
-                    var curveList = floatCurves.Value.ToList();
-                    curveList.RemoveAt(2);
-                    floatCurves.Value = curveList.ToArray();
-                }
-
-                var importData = animationMontageAsset.Imports;
-                importData[2].ObjectName.Value.Value = animationName;
-                importData[9].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Animations/{animationName}";
-                importData[10].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/SC_EmoteMusic3P_{codename}";
-                importData[11].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/SC_EmoteMusic_{codename}";
-                importData[15].ObjectName.Value.Value = $"SC_EmoteMusic3P_{codename}";
-                importData[16].ObjectName.Value.Value = $"SC_EmoteMusic_{codename}";
-
-
-                animationMontageAsset.Write(animationMontageUassetPath);
-                Log.Success($"Succesfully edited {Path.GetFileNameWithoutExtension(animationMontageUassetPath)}");
+                CopyFilesFromUe();
+                CreateAnimationMontage(_maleAnimationName, _maleAnimationLength, _maleAnimationJson);
+                CreateAnimationMontage(_femaleAnimationName, _femaleAnimationLength, _femaleAnimationJson);
+                CreateSoundCues();
+                CreateEid();
+                return true;
             }
-
             catch (Exception ex)
             {
-                Log.Error(ex.Message);
+                Log.Error($"An error occurred while creating emote assets: {ex}");
+                return false;
             }
-        }
-
-        internal static void CreateSoundCues(string OutputFnGameCurrentEmotePath, FnVersion fnVersion, UeVersion ueVersion, string ueEmotesPackagePath, string codename, 
-        bool useIntro, float loopSoundStartTime)
-        {
-            string soundCueName = $"SC_EmoteMusic_{codename}.uasset";
-            string soundCue3PName = $"SC_EmoteMusic3P_{codename}.uasset";
-            string soundCueUassetPath = Path.Combine(OutputFnGameCurrentEmotePath, "Sound", soundCueName);
-            string soundCue3PUassetPath = Path.Combine(OutputFnGameCurrentEmotePath, "Sound", soundCue3PName);
-
-            byte[] soundCueUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "EmoteSoundCue" + (useIntro ? "Intro.uasset" : ".uasset"));
-            byte[] soundCueUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "EmoteSoundCue" + (useIntro ? "Intro.uexp" : ".uexp"));
-            byte[] soundCue3PUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "EmoteSoundCue3P" + (useIntro ? "Intro.uasset" : ".uasset"));
-            byte[] soundCue3PUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "EmoteSoundCue3P" + (useIntro ? "Intro.uexp" : ".uexp"));
-
-            File.WriteAllBytes(soundCueUassetPath, soundCueUassetBase64);
-            File.WriteAllBytes(Path.ChangeExtension(soundCueUassetPath, ".uexp"), soundCueUexpBase64);
-            File.WriteAllBytes(soundCue3PUassetPath, soundCue3PUassetBase64);
-            File.WriteAllBytes(Path.ChangeExtension(soundCue3PUassetPath, ".uexp"), soundCue3PUexpBase64);
-
-            float loopSoundWaveLength =
-(           (FloatPropertyData)((NormalExport)new UAsset(Path.Combine(OutputFnGameCurrentEmotePath, "Sound", $"{codename}_Sound_Loop.uasset"), ueVersion.UassetApiEngineVer).Exports[0])["Duration"]).Value;
-
-            var soundCueAsset = new UAsset(soundCueUassetPath, ueVersion.UassetApiEngineVer);
-            var exportData = soundCueAsset.Exports;
-            var export0 = (NormalExport)exportData[0];
-
-            export0.ObjectName.Value.Value = Path.GetFileNameWithoutExtension(soundCueName);
-
-            var loopSoundWaveAssetPtr = (SoftObjectPropertyData)((NormalExport)exportData[useIntro ? fnVersion.LoopingSoundWaveAssetPtrIndex : 1])["SoundWaveAssetPtr"];
-            loopSoundWaveAssetPtr.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Loop.{codename}_Sound_Loop";
-
-            var importData = soundCueAsset.Imports;
-            importData[useIntro ? 7 : 4].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Loop";
-            importData[useIntro ? 16 : 10].ObjectName.Value.Value = $"{codename}_Sound_Loop";
-
-            if (useIntro)
-            {
-                var introSoundWaveAssetPtr = (SoftObjectPropertyData)((NormalExport)exportData[fnVersion.IntroSoundWaveAssetPtrIndex])["SoundWaveAssetPtr"];
-                introSoundWaveAssetPtr.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Intro.{codename}_Sound_Intro";
-
-                var delayMin = (FloatPropertyData)((NormalExport)exportData[1])["DelayMin"];
-                var delayMax = (FloatPropertyData)((NormalExport)exportData[1])["DelayMax"];
-
-                delayMin.Value = loopSoundStartTime;
-                delayMax.Value = loopSoundStartTime;
-
-                importData[6].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Intro";
-                importData[15].ObjectName.Value.Value = $"{codename}_Sound_Intro";
-            }
-
-            soundCueAsset.Write(soundCueUassetPath);
-
-
-
-            var soundCue3PAsset = new UAsset(soundCue3PUassetPath, ueVersion.UassetApiEngineVer);
-            exportData = soundCue3PAsset.Exports;
-            export0 = (NormalExport)exportData[0];
-            export0.ObjectName.Value.Value = Path.GetFileNameWithoutExtension(soundCue3PName);
-
-            loopSoundWaveAssetPtr = (SoftObjectPropertyData)((NormalExport)exportData[useIntro ? fnVersion.LoopingSoundWaveAssetPtrIndex : 1])["SoundWaveAssetPtr"];
-            loopSoundWaveAssetPtr.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Loop.{codename}_Sound_Loop";
-
-            importData = soundCue3PAsset.Imports;
-            importData[useIntro ? 8 : 5].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Loop";
-            importData[useIntro ? 18 : 12].ObjectName.Value.Value = $"{codename}_Sound_Loop";
-
-            if (useIntro)
-            {
-                var introSoundWaveAssetPtr = (SoftObjectPropertyData)((NormalExport)exportData[fnVersion.IntroSoundWaveAssetPtrIndex])["SoundWaveAssetPtr"];
-                introSoundWaveAssetPtr.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Intro.{codename}_Sound_Intro";
-
-                var delayMin = (FloatPropertyData)((NormalExport)exportData[1])["DelayMin"];
-                var delayMax = (FloatPropertyData)((NormalExport)exportData[1])["DelayMax"];
-
-                delayMin.Value = loopSoundStartTime;
-                delayMax.Value = loopSoundStartTime;
-
-                importData[7].ObjectName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Sound/{codename}_Sound_Intro";
-                importData[17].ObjectName.Value.Value = $"{codename}_Sound_Intro";
-            }
-
-            soundCue3PAsset.Write(soundCue3PUassetPath);
-        }
-
-        internal static void CreateEid(string OutputFnGamePath, FnVersion fnVersion, UeVersion ueVersion, string ueEmotesPackagePath, string codename, 
-        string eid, string name, string description, string rarity, string series)
-        {
-            string eidUassetName = $"{eid}.uasset";
-            string eidUassetPath = Path.Combine(OutputFnGamePath, "Content", "Athena", "Items", "Cosmetics", "Dances", eidUassetName);
-            if (!Path.Exists(Path.GetDirectoryName(eidUassetPath))) Directory.CreateDirectory(Path.GetDirectoryName(eidUassetPath));
-
-            byte[] eidUassetBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "Eid.uasset");
-            byte[] eidUexpBase64 = TemplateLoader.GetEmbeddedFile(fnVersion.Name, "CookedUeAssets", "Eid.uexp");
-
-            File.WriteAllBytes(eidUassetPath, eidUassetBase64);
-            File.WriteAllBytes(Path.ChangeExtension(eidUassetPath, ".uexp"), eidUexpBase64);
-
-            var eidAsset = new UAsset(eidUassetPath, ueVersion.UassetApiEngineVer);
-            var exportData = eidAsset.Exports;
-            var export0 = (NormalExport)exportData[0];
-            var importData = eidAsset.Imports;
-
-            export0.ObjectName.Value.Value = eid;
-            var animation = (SoftObjectPropertyData)export0["Animation"];
-            var animationFemaleOverride = (SoftObjectPropertyData)export0["AnimationFemaleOverride"];
-            animation.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Animations/Emote_{codename}_CMM_M.Emote_{codename}_CMM_M";
-            animationFemaleOverride.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/Animations/Emote_{codename}_CMF_M.Emote_{codename}_CMF_M";
-
-            var smallPreviewImage = (SoftObjectPropertyData)export0["SmallPreviewImage"];
-            var largePreviewImage = (SoftObjectPropertyData)export0["LargePreviewImage"];
-            smallPreviewImage.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/UI/T-Icon-Emotes-E-{codename}.T-Icon-Emotes-E-{codename}";
-            largePreviewImage.Value.AssetPath.AssetName.Value.Value = $"{ueEmotesPackagePath}/{codename}/UI/T-Icon-Emotes-E-{codename}-L.T-Icon-Emotes-E-{codename}-L";
-
-            ((TextPropertyData)export0["DisplayName"]).CultureInvariantString.Value = name;
-            Console.WriteLine($"Changed the DisplayName in {eid} to {name}");
-            ((TextPropertyData)export0["Description"]).CultureInvariantString.Value = description;
-            Console.WriteLine($"Changed the Description in {eid} to {description}");
-            string displayNameKey = Guid.NewGuid().ToString("N").ToUpper(); //Generates a new key for the display name since multiple display names can't use the same key
-            string descriptionKey = Guid.NewGuid().ToString("N").ToUpper();
-            ((TextPropertyData)export0["DisplayName"]).Value.Value = displayNameKey;
-            ((TextPropertyData)export0["Description"]).Value.Value = descriptionKey;
-
-
-            if (series == "None") export0.Data.RemoveAt(10);
-            else
-            {
-                string seriesCodename = AssetCreatorHelper.SeriesCodenames.GetValueOrDefault(series) ?? series;
-                importData[2].ObjectName.Value.Value = seriesCodename;
-                importData[3].ObjectName.Value.Value = $"/Game/Athena/Items/Cosmetics/Series/{seriesCodename}";
-                Console.WriteLine($"Changed the Series in {eid} to {series}");
-            }
-
-            export0.Data.RemoveAt(7); //Removes gameplay tags
-
-            var rarityProperty = (EnumPropertyData)export0["Rarity"];
-            rarityProperty.Value.Value.Value = $"EFortRarity::{rarity}";
-            if (rarity == "Uncommon") export0.Data.RemoveAt(3); //Removes the rarity property since no rarity is equal to uncommon in fn
-            else if (rarity == "Unattainable (Impossible T7)") rarityProperty.Value.Value.Value = $"EFortRarity::Unattainable";
-            if ((fnVersion.Name == "8.51" || fnVersion.Name == "9.10" || fnVersion.Name == "9.41") && rarity != "Uncommon")
-            {
-                string rarityCodename = "";
-                if (rarity == "Common") rarityCodename = "Handmade";
-                else if (rarity == "Rare") rarityCodename = "Sturdy";
-                else if (rarity == "Epic") rarityCodename = "Quality";
-                else if (rarity == "Legendary") rarityCodename = "Fine";
-                else if (rarity == "Mythic") rarityCodename = "Elegant";
-                else if (rarity == "Transcendent") rarityCodename = "Masterwork";
-                else if (rarity == "Unattainable (Impossible T7)") rarityCodename = "Epic";
-                rarityProperty.Value.Value.Value = $"EFortRarity::{rarityCodename}";
-            }
-
-            Console.WriteLine($"Changed the Rarity in {eid} to {rarity}");
-            eidAsset.Write(eidUassetPath);
         }
     }
 }

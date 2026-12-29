@@ -499,17 +499,21 @@ namespace UFMT.UI
                 AssetRegistryBuilder.CreateAssetRegistry(cookedAssetsPath, currentUeVersion.Name, outputFnGamePath, ueSkinsPackagePath, ueEmotesPackagePath,
                 uePickaxesPackagePath, exportEmote.Path);
 
-                EmoteAssetCreator.CopyFilesFromUe(OutputFnGameExportEmoteFolder, new DirectoryInfo(cookedExportEmotePath));
-                EmoteAssetCreator.CreateAnimationMontage(OutputFnGameExportEmoteFolder, Path.GetFileNameWithoutExtension(exportEmote.MaleAnimationFbx),
-                (float)exportEmote.MaleAnimationLength, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename, exportEmote.MaleAnimationJson,
-                (float)exportEmote.LoopSectionStart);
-                EmoteAssetCreator.CreateAnimationMontage(OutputFnGameExportEmoteFolder, Path.GetFileNameWithoutExtension(exportEmote.FemaleAnimationFbx),
-                (float)exportEmote.FemaleAnimationLength, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename, exportEmote.FemaleAnimationJson,
-                (float)exportEmote.LoopSectionStart);
-                EmoteAssetCreator.CreateSoundCues(OutputFnGameExportEmoteFolder, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename, 
-                emoteUsesIntro, (float)exportEmote.LoopSoundStartTime);
-                EmoteAssetCreator.CreateEid(outputFnGamePath, currentFnVersion, currentUeVersion, ueEmotesPackagePath, exportEmote.Codename,
-                exportEmote.EID, exportEmote.Name, exportEmote.Description, exportEmote.Rarity, exportEmote.Series);
+                EmoteAssetCreator assetCreator = new EmoteAssetCreator(
+                exportEmote.Codename, exportEmote.Rarity, exportEmote.Series,
+                exportEmote.Name, exportEmote.Description, exportEmote.EID,
+                outputFnGamePath, OutputFnGameExportEmoteFolder,
+                cookedExportEmotePath, ueEmotesPackagePath,
+                currentFnVersion, currentUeVersion,
+                Path.GetFileNameWithoutExtension(exportEmote.MaleAnimationFbx),
+                Path.GetFileNameWithoutExtension(exportEmote.FemaleAnimationFbx),
+                (float)exportEmote.MaleAnimationLength,
+                (float)exportEmote.FemaleAnimationLength,
+                exportEmote.MaleAnimationJson, exportEmote.FemaleAnimationJson,
+                (float)exportEmote.LoopSectionStart, emoteUsesIntro,
+                (float)exportEmote.LoopSoundStartTime);
+
+                if (!assetCreator.CreateRequiredAssets()) return;
                 U4Pak.Pack(outputFnGamePath, Path.Combine(Path.GetDirectoryName(outputFnGamePath), $"z_{exportEmote.Codename}.pak"));
 
                 Log.Success("Your custom emote is ready! Check the output folder");

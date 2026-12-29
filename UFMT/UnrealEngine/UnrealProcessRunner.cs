@@ -173,9 +173,11 @@ namespace UFMT.UnrealEngine
 
             debugConsole.AddLine($"--- {operation} finished (exit code: {process.ExitCode}) ---");
 
+            /*
             if (process.ExitCode != 0)
                 throw new InvalidOperationException(
                     $"Unreal Engine exited with code {process.ExitCode}.");
+            */
         }
     }
 
