@@ -1,5 +1,6 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -9,6 +10,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Markup;
 
 namespace UFMT.UnrealEngine
 {
@@ -20,10 +22,16 @@ namespace UFMT.UnrealEngine
         internal static async Task LaunchUnreal(string unrealDataInJsonString, string ueProjectPath, string ueExecutablePath, string cosmeticType, 
         string rawCosmeticUePath)
         {
-            if (Directory.Exists(rawCosmeticUePath)) Directory.Delete(rawCosmeticUePath, true);
-
             string tempJsonPath = Path.Combine(Path.GetTempPath(), "ue_import_data.json");
-            File.WriteAllText(tempJsonPath, unrealDataInJsonString, new System.Text.UTF8Encoding(false));
+
+            // File operations can take time when a cosmetic has already been exported
+            await Task.Run(() =>
+            {
+                if (Directory.Exists(rawCosmeticUePath))
+                    Directory.Delete(rawCosmeticUePath, true);
+
+                File.WriteAllText(tempJsonPath, unrealDataInJsonString, new UTF8Encoding(false));
+            });
 
             string scriptPath = cosmeticType == "skin" ? SkinPythonScriptPath : EmotePythonScriptPath;
             if (cosmeticType == "pickaxe") scriptPath = PickaxePythonScriptPath;
@@ -95,14 +103,14 @@ namespace UFMT.UnrealEngine
                 if (_debugConsole == null)
                 {
                     var window = new UnrealDebugConsole();
-                    window.HostWindow.Closed += (_, _) =>
+                    window.Closed += (_, _) =>
                     {
                         if (ReferenceEquals(_debugConsole, window))
                             _debugConsole = null;
                     };
 
                     _debugConsole = window;
-                    window.HostWindow.Activate();
+                    window.Activate();
                 }
 
                 return _debugConsole;
@@ -136,163 +144,129 @@ namespace UFMT.UnrealEngine
         private static async Task RunProcessAsync(ProcessStartInfo startInfo, string operation)
         {
             UnrealDebugConsole debugConsole = await GetDebugConsoleAsync();
-            debugConsole.AddLine($"--- Unreal Engine: {operation} ---");
-            debugConsole.AddLine($"Launching UE with args: {startInfo.Arguments}");
 
-            using var process = new Process { StartInfo = startInfo };
-
-            void HandleLine(string line)
+            // Keep process startup, waiting and file logging off the UI thread
+            await Task.Run(async () =>
             {
-                if (line == null)
-                    return;
+                using var logFile = new UnrealLogFile(operation);
+                using var process = new Process { StartInfo = startInfo };
 
-                // Full stdout and stderr go to the separate debug window.
-                debugConsole.AddLine(line);
-
-                // Only tagged Python progress messages go to UFMT's main console
-                int index = line.IndexOf(ProgressPrefix, StringComparison.Ordinal);
-
-                if (index >= 0)
+                void WriteDebugLine(string line)
                 {
-                    string message = line.Substring(index + ProgressPrefix.Length).Trim();
-                    Console.WriteLine(message);
+                    logFile.WriteLine(line);
+                    debugConsole.AddLine(line);
                 }
-            }
 
-            process.OutputDataReceived += (_, e) => HandleLine(e.Data);
-            process.ErrorDataReceived += (_, e) => HandleLine(e.Data);
+                WriteDebugLine($"--- Unreal Engine: {operation} ---");
+                if (logFile.FilePath != null)
+                {
+                    debugConsole.AddLine($"Full log: {logFile.FilePath}");
+                    Console.WriteLine($"Unreal Engine log: {logFile.FilePath}");
+                }
 
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
+                WriteDebugLine($"Launching UE with args: {startInfo.Arguments}");
 
-            await process.WaitForExitAsync();
+                void HandleLine(string line)
+                {
+                    if (line == null)
+                        return;
 
-            // Ensure redirected output event delivery has completed
-            process.WaitForExit();
+                    WriteDebugLine(line);
 
-            debugConsole.AddLine($"--- {operation} finished (exit code: {process.ExitCode}) ---");
+                    int index = line.IndexOf(ProgressPrefix, StringComparison.Ordinal);
 
-            /*
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException(
-                    $"Unreal Engine exited with code {process.ExitCode}.");
-            */
+                    if (index >= 0)
+                    {
+                        string message = line.Substring(index + ProgressPrefix.Length).Trim();
+                        Console.WriteLine(message);
+                    }
+                }
+
+                process.OutputDataReceived += (_, e) => HandleLine(e.Data);
+                process.ErrorDataReceived += (_, e) => HandleLine(e.Data);
+
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+
+                await process.WaitForExitAsync().ConfigureAwait(false);
+
+                WriteDebugLine($"--- {operation} finished (exit code: {process.ExitCode}) ---");
+            });
         }
     }
 
-    internal sealed class UnrealDebugConsole
+    // Logging continues even if the debug window is closed
+    internal sealed class UnrealLogFile : IDisposable
     {
-        internal Window HostWindow { get; } = new Window();
-        private readonly TextBox _output;
-        private readonly ConcurrentQueue<string> _pendingLines = new();
-        private readonly DispatcherQueueTimer _timer;
-        private volatile bool _closed;
+        private readonly object _sync = new();
+        private StreamWriter _writer;
 
-        internal UnrealDebugConsole()
+        internal string FilePath { get; }
+
+        internal UnrealLogFile(string operation)
         {
-            HostWindow.Title = "Unreal Engine Debug Console";
-
-            if (Microsoft.UI.Windowing.AppWindowTitleBar.IsCustomizationSupported())
+            try
             {
-                var titleBar = HostWindow.AppWindow.TitleBar;
-                titleBar.BackgroundColor = Colors.Black;
-                titleBar.ForegroundColor = Colors.White;
-                titleBar.InactiveBackgroundColor = Colors.Black;
-                titleBar.InactiveForegroundColor = Colors.Gray;
-                titleBar.ButtonBackgroundColor = Colors.Black;
-                titleBar.ButtonForegroundColor = Colors.White;
-                titleBar.ButtonInactiveBackgroundColor = Colors.Black;
-                titleBar.ButtonInactiveForegroundColor = Colors.Gray;
-                titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 45, 45, 45);
-                titleBar.ButtonHoverForegroundColor = Colors.White;
-                titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 65, 65, 65);
-                titleBar.ButtonPressedForegroundColor = Colors.White;
+                string directory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "UFMT", "Logs", "UnrealEngine");
+
+                Directory.CreateDirectory(directory);
+
+                string path = Path.Combine(directory,
+                    $"{DateTime.Now:yyyyMMdd_HHmmss_fff}_{operation}_{Guid.NewGuid():N}.log");
+
+                _writer = new StreamWriter(
+                    new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
+                    new UTF8Encoding(false), 65536);
+
+                FilePath = path;
             }
-
-            _output = new TextBox
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                RequestedTheme = ElementTheme.Dark,
-                Background = new SolidColorBrush(Colors.Black),
-                Foreground = new SolidColorBrush(Colors.White),
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 12,
-                Padding = new Thickness(8),
-                BorderThickness = new Thickness(0),
-                IsReadOnly = true,
-                AcceptsReturn = true,
-                TextWrapping = TextWrapping.NoWrap,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch
-            };
-
-            ScrollViewer.SetHorizontalScrollBarVisibility(_output, ScrollBarVisibility.Auto);
-            ScrollViewer.SetHorizontalScrollMode(_output, ScrollMode.Enabled);
-            ScrollViewer.SetVerticalScrollBarVisibility(_output, ScrollBarVisibility.Auto);
-            ScrollViewer.SetVerticalScrollMode(_output, ScrollMode.Enabled);
-
-            HostWindow.Content = _output;
-            HostWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(1000, 600));
-
-            // Process output events run on worker threads. Batch updates on the UI thread.
-            _timer = HostWindow.DispatcherQueue.CreateTimer();
-            _timer.Interval = TimeSpan.FromMilliseconds(50);
-            _timer.IsRepeating = true;
-            _timer.Tick += (_, _) => FlushLines();
-
-            HostWindow.Closed += (_, _) =>
-            {
-                _closed = true;
-                _timer.Stop();
-                while (_pendingLines.TryDequeue(out _)) { }
-            };
-
-            _timer.Start();
-        }
-
-        internal void Close() => HostWindow.Close();
-
-        internal void AddLine(string line)
-        {
-            if (!_closed)
-                _pendingLines.Enqueue(line);
-        }
-
-        private void FlushLines()
-        {
-            if (_closed)
-                return;
-
-            var batch = new StringBuilder();
-            for (int i = 0; i < 500 && _pendingLines.TryDequeue(out string line); i++)
-                batch.AppendLine(line);
-
-            if (batch.Length == 0)
-                return;
-
-            // Append once per batch, then scroll after layout
-            _output.Text += batch.ToString();
-            _output.Select(_output.Text.Length, 0);
-            _output.UpdateLayout();
-
-            var scrollViewer = FindScrollViewer(_output);
-            if (scrollViewer != null)
-                scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, true);
-        }
-
-        private static ScrollViewer FindScrollViewer(DependencyObject element)
-        {
-            if (element is ScrollViewer scrollViewer)
-                return scrollViewer;
-
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-            {
-                var result = FindScrollViewer(VisualTreeHelper.GetChild(element, i));
-                if (result != null)
-                    return result;
+                Console.WriteLine($"[WRN] Could not create Unreal Engine log: {ex.Message}");
             }
+        }
 
-            return null;
+        internal void WriteLine(string line)
+        {
+            lock (_sync)
+            {
+                if (_writer == null)
+                    return;
+
+                try
+                {
+                    _writer.WriteLine(line);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Console.WriteLine($"[WRN] Could not write Unreal Engine log: {ex.Message}");
+                    CloseWriter();
+                }
+            }
+        }
+
+        private void CloseWriter()
+        {
+            var writer = _writer;
+            _writer = null;
+
+            try
+            {
+                writer?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Console.WriteLine($"[WRN] Could not finish Unreal Engine log: {ex.Message}");
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_sync)
+                CloseWriter();
         }
     }
 }
